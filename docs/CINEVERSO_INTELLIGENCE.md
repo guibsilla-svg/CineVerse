@@ -89,3 +89,5 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 - A seleção considera todos os gêneros associados a cada candidato, não apenas o primeiro gênero retornado pelo TMDB.
 - A repetição de combinações de gênero recebe penalidade gradual e o limite de repetição é aplicado por tipo de mídia.
 - Cobertura automatizada para diversidade com gêneros secundários e separação das contagens entre filmes e séries.
+
+- Empates de pontuação e popularidade usam desempate estável por título normalizado, tipo e ID TMDB, evitando variações de ordem quando a API devolve candidatos em sequência diferente.
