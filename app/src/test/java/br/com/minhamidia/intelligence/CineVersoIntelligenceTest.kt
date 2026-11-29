@@ -394,6 +394,48 @@ class CineVersoIntelligenceTest {
         assertEquals(baseline.score, learned.score)
     }
 
+    @Test
+    fun persistedPositiveFeedbackKeepsTeachingAfterCandidateLeavesDiscoveryPool() {
+        val likedSnapshot = candidate(1090, "Aventura espacial favorita", listOf(878), year = "2020")
+        val similar = candidate(1091, "Outra aventura espacial", listOf(878), year = "2021")
+        val unrelated = candidate(1092, "Comédia romântica", listOf(10749), year = "2021")
+
+        val baseline = CineVersoIntelligence.rank(
+            listOf(similar, unrelated), emptyList(),
+            CineVersoIntelligence.buildProfile(emptyList(), emptySet())
+        ).associateBy { it.item.id }
+        val learned = CineVersoIntelligence.rank(
+            listOf(similar, unrelated), emptyList(),
+            CineVersoIntelligence.buildProfile(emptyList(), emptySet()),
+            feedback = mapOf("movie:1090" to "LIKE"),
+            feedbackItems = listOf(likedSnapshot)
+        ).associateBy { it.item.id }
+
+        assertTrue(learned.getValue(1091).score > baseline.getValue(1091).score)
+        assertTrue(learned.getValue(1091).personalized)
+    }
+
+    @Test
+    fun persistedNegativeFeedbackKeepsReducingSimilarCandidatesAcrossDiscoveryPools() {
+        val watched = MediaItem(
+            id = 42, tmdbId = 1017, title = "Drama visto",
+            status = "WATCHED", genres = "18"
+        )
+        val library = listOf(watched, watched.copy(id = 43, tmdbId = 1018))
+        val profile = CineVersoIntelligence.buildProfile(library, emptySet())
+        val dislikedSnapshot = candidate(1093, "Drama rejeitado", listOf(18), year = "2020")
+        val similar = candidate(1094, "Outro drama semelhante", listOf(18), year = "2021")
+
+        val baseline = CineVersoIntelligence.rank(listOf(similar), library, profile).single()
+        val learned = CineVersoIntelligence.rank(
+            listOf(similar), library, profile,
+            feedback = mapOf("movie:1093" to "DISLIKE"),
+            feedbackItems = listOf(dislikedSnapshot)
+        ).single()
+
+        assertTrue(learned.score < baseline.score)
+    }
+
     private fun candidate(
         id: Int,
         title: String,
