@@ -1546,7 +1546,7 @@ class MainActivity : ComponentActivity() {
                                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                         Text(recommendation.item.title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2)
                                                         Text("${if (recommendation.item.type == "tv") "Série" else "Filme"} • ${recommendation.item.year}", color = Muted, fontSize = 10.sp)
-                                                        Text("AFINIDADE • ${recommendation.score}%", color = Purple, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
+                                                        Text("${if (recommendation.personalized) "AFINIDADE" else "RELEVÂNCIA"} • ${recommendation.score}%", color = Purple, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
                                                         recommendation.reasons.forEach { reason ->
                                                             Text("• $reason", color = Muted, fontSize = 10.sp, maxLines = 2)
                                                         }
