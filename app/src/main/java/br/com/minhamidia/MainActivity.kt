@@ -543,6 +543,16 @@ class MainActivity : ComponentActivity() {
                 .joinToString(",")
             val tasteProfileKey = all.joinToString("|") { "${it.id}:${it.tmdbId}:${it.mediaType}:${it.status}:${it.title}:${it.overview}:${it.year}:${it.genres}:${it.rating}:${it.personalRating}" }
             var intelligenceItems by remember { mutableStateOf(emptyList<br.com.minhamidia.intelligence.IntelligentRecommendation>()) }
+            var intelligenceMediaFilter by remember { mutableStateOf("Todos") }
+            var intelligenceAffinityOnly by remember { mutableStateOf(false) }
+            val visibleIntelligenceItems = remember(intelligenceItems, intelligenceMediaFilter, intelligenceAffinityOnly) {
+                intelligenceItems.filter { recommendation ->
+                    (intelligenceMediaFilter == "Todos" ||
+                        (intelligenceMediaFilter == "Filmes" && recommendation.item.type == "movie") ||
+                        (intelligenceMediaFilter == "Séries" && recommendation.item.type == "tv")) &&
+                        (!intelligenceAffinityOnly || recommendation.personalized)
+                }
+            }
             var intelligenceCandidates by remember { mutableStateOf(emptyList<TmdbResult>()) }
             var intelligenceLoading by remember { mutableStateOf(false) }
             var intelligenceError by remember { mutableStateOf("") }
@@ -1564,6 +1574,23 @@ class MainActivity : ComponentActivity() {
                                             Text(if (intelligenceLoading) "Atualizando..." else "Atualizar", color = Purple, fontSize = 10.sp)
                                         }
                                     }
+                                    Row(
+                                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        listOf("Todos", "Filmes", "Séries").forEach { option ->
+                                            FilterChip(
+                                                selected = intelligenceMediaFilter == option,
+                                                onClick = { intelligenceMediaFilter = option },
+                                                label = { Text(option, fontSize = 10.sp) }
+                                            )
+                                        }
+                                        FilterChip(
+                                            selected = intelligenceAffinityOnly,
+                                            onClick = { intelligenceAffinityOnly = !intelligenceAffinityOnly },
+                                            label = { Text("Só afinidade", fontSize = 10.sp) }
+                                        )
+                                    }
                                     when {
                                         intelligenceLoading && intelligenceItems.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Purple) }
                                         intelligenceItems.isEmpty() -> Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -1587,7 +1614,15 @@ class MainActivity : ComponentActivity() {
                                                     TextButton(onClick = { intelligenceRefreshToken++ }, enabled = !intelligenceLoading) { Text("Tentar", color = Purple, fontSize = 10.sp) }
                                                 }
                                             }
-                                            items(intelligenceItems, key = { "${it.item.type}-${it.item.id}" }) { recommendation ->
+                                            if (visibleIntelligenceItems.isEmpty()) item {
+                                                Text(
+                                                    "Nenhuma recomendação corresponde aos filtros selecionados.",
+                                                    color = Muted,
+                                                    fontSize = 12.sp,
+                                                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)
+                                                )
+                                            }
+                                            items(visibleIntelligenceItems, key = { "${it.item.type}-${it.item.id}" }) { recommendation ->
                                                 Row(
                                                     Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp))
                                                         .clickable {
