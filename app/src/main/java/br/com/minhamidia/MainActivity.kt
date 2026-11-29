@@ -621,6 +621,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(page, apiKey, tasteProfileKey, favorites, intelligenceFeedback, intelligenceRefreshToken) {
                 if (page == "Intelligence") {
                     if (apiKey.isBlank()) {
+                        intelligenceLoading = false
                         intelligenceItems = emptyList()
                         intelligenceError = "Configure sua credencial TMDB em Mais > Config."
                     } else {
@@ -1498,6 +1499,12 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                         else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                                            if (intelligenceError.isNotBlank()) item {
+                                                Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(intelligenceError, color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                                    TextButton(onClick = { intelligenceRefreshToken++ }, enabled = !intelligenceLoading) { Text("Tentar", color = Purple, fontSize = 10.sp) }
+                                                }
+                                            }
                                             items(intelligenceItems, key = { "${it.item.type}-${it.item.id}" }) { recommendation ->
                                                 Row(
                                                     Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp))
