@@ -632,26 +632,34 @@ class MainActivity : ComponentActivity() {
                                 .filter { it.tmdbId != null && (it.status == "WATCHED" || it.personalRating >= 7 || it.rating >= 4 || it.id.toString() in favorites) }
                                 .sortedByDescending { maxOf(it.personalRating, it.rating * 2, if (it.id.toString() in favorites) 8 else 0) }
                                 .take(6).toList()
-                            val metadata = tasteSources.mapNotNull { media ->
-                                val cacheKey = "intelligence_meta_${media.mediaType}_${media.tmdbId}"
-                                val cached = prefs.getString(cacheKey, null)
-                                if (cached != null) runCatching {
-                                    val json = JSONObject(cached)
-                                    TmdbIntelligenceMetadata(
-                                        json.optString("language"),
-                                        json.optJSONArray("countries")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty(),
-                                        json.optJSONArray("cast")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty(),
-                                        json.optJSONArray("directors")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty()
-                                    )
-                                }.getOrNull() else runCatching {
-                                    val value = TmdbClient.intelligenceMetadata(media.tmdbId!!, media.mediaType, apiKey)
-                                    val json = JSONObject().put("language", value.language)
-                                        .put("countries", JSONArray(value.countries))
-                                        .put("cast", JSONArray(value.castIds))
-                                        .put("directors", JSONArray(value.directorIds))
-                                    prefs.edit().putString(cacheKey, json.toString()).apply()
-                                    value
-                                }.getOrNull()
+                            // Fetch the small taste sample concurrently, with a strict limit to keep TMDB responsive.
+                            val metadataSemaphore = kotlinx.coroutines.sync.Semaphore(3)
+                            val metadata = coroutineScope {
+                                tasteSources.map { media ->
+                                    async {
+                                        metadataSemaphore.withPermit {
+                                            val cacheKey = "intelligence_meta_${media.mediaType}_${media.tmdbId}"
+                                            val cached = prefs.getString(cacheKey, null)
+                                            if (cached != null) runCatching {
+                                                val json = JSONObject(cached)
+                                                TmdbIntelligenceMetadata(
+                                                    json.optString("language"),
+                                                    json.optJSONArray("countries")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty(),
+                                                    json.optJSONArray("cast")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty(),
+                                                    json.optJSONArray("directors")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty()
+                                                )
+                                            }.getOrNull() else runCatching {
+                                                val value = TmdbClient.intelligenceMetadata(media.tmdbId!!, media.mediaType, apiKey)
+                                                val json = JSONObject().put("language", value.language)
+                                                    .put("countries", JSONArray(value.countries))
+                                                    .put("cast", JSONArray(value.castIds))
+                                                    .put("directors", JSONArray(value.directorIds))
+                                                prefs.edit().putString(cacheKey, json.toString()).apply()
+                                                value
+                                            }.getOrNull()
+                                        }
+                                    }
+                                }.awaitAll().filterNotNull()
                             }
                             val languages = metadata.map { it.language }.filter { it.length == 2 }
                                 .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(2).map { it.key }
@@ -672,11 +680,16 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }.awaitAll().flatten()
                             }
-                            val fallback = if (pools.isEmpty()) coroutineScope {
-                                listOf(async { TmdbClient.trendingMovies(apiKey) }, async { TmdbClient.trendingShows(apiKey) })
-                                    .awaitAll().flatten()
+                            // Blend trends when personalized discovery is sparse, so one restrictive TMDB filter
+                            // cannot leave the Intelligence screen with only a handful of suggestions.
+                            val candidates = if (pools.size < 12) {
+                                val trending = coroutineScope {
+                                    listOf(async { TmdbClient.trendingMovies(apiKey) }, async { TmdbClient.trendingShows(apiKey) })
+                                        .awaitAll().flatten()
+                                }
+                                (pools + trending)
                             } else pools
-                            CineVersoIntelligence.rank(fallback.distinctBy { "${it.type}:${it.id}" }, all, profile, 40, intelligenceFeedbackMap)
+                            CineVersoIntelligence.rank(candidates.distinctBy { "${it.type}:${it.id}" }, all, profile, 40, intelligenceFeedbackMap)
                         }.onSuccess { intelligenceItems = it }
                             .onFailure { intelligenceError = it.message ?: "Não foi possível montar suas recomendações." }
                         intelligenceLoading = false
