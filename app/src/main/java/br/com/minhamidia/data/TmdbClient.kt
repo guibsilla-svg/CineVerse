@@ -31,7 +31,8 @@ data class TmdbResult(
         posterPath = posterPath,
         overview = overview,
         releaseDate = releaseDate,
-        tmdbVoteAverage = tmdbVoteAverage
+        tmdbVoteAverage = tmdbVoteAverage,
+        genres = genreIds.joinToString(",")
     )
 }
 
