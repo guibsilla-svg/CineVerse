@@ -682,6 +682,27 @@ class CineVersoIntelligenceTest {
         assertEquals(baseline.reasons, withMovieDislike.reasons)
     }
 
+    @Test
+    fun singleGenreCatalogsDoNotConstrainEachOtherAcrossMediaTypes() {
+        val movies = (1..5).map { id ->
+            candidate(1400 + id, "Filme de ação $id", listOf(28))
+                .copy(popularity = 100.0 - id)
+        }
+        val series = (1..5).map { id ->
+            candidate(1500 + id, "Série dramática $id", listOf(18))
+                .copy(type = "tv", popularity = 100.0 - id)
+        }
+        val profile = CineVersoIntelligence.buildProfile(emptyList(), emptySet())
+
+        val ranked = CineVersoIntelligence.rank(
+            movies + series, emptyList(), profile, limit = 10
+        )
+
+        assertEquals(10, ranked.size)
+        assertEquals(5, ranked.count { it.item.type == "movie" })
+        assertEquals(5, ranked.count { it.item.type == "tv" })
+    }
+
     private fun candidate(
         id: Int,
         title: String,
