@@ -67,7 +67,7 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 - Integração gradual à Home, sem substituir a navegação atual antes de validação.
 
 
-### Etapa 5 — Descoberta contextual
+### Etapa 6 — Filtros de exploração
 - Filtros locais combináveis para filmes/séries, afinidade personalizada, nota TMDB mínima de 7,0 e lançamentos de 2020 em diante.
 - Esses filtros operam sobre o conjunto já carregado: não disparam novas consultas nem alteram o ranking-base.
 - Os filtros de nota e período são critérios explícitos de exploração, não sinais de gosto aprendidos; a nota continua sendo exclusivamente a do TMDB.
@@ -79,7 +79,7 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 - Não enviar dados pessoais do histórico para a API.
 - Não realizar migração Room até existir um requisito de persistência novo e claro.
 
-### Etapa 6 — Robustez do ranking
+### Etapa 7 — Robustez do ranking
 - Deduplicação preventiva por tipo de mídia + ID TMDB antes da pontuação, evitando cards repetidos quando a API retorna payloads duplicados com títulos/metadados alternativos.
 - Exclusão exata e reversível de candidatos marcados como Já conheço ou Não é para mim.
 - Cobertura automatizada para limite de resultados, faixa de pontuação, validação de título/pôster, exclusão de itens já salvos por tipo, feedback negativo/positivo e duplicatas de ID.
