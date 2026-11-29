@@ -207,6 +207,10 @@ object CineVersoIntelligence {
                 val decadeMatch = candidateDecade?.let { itemDecadeWeights[it] } ?: 0.0
                 val decadeWeight = itemDecadeWeights.values.sum().coerceAtLeast(1.0)
                 val decadeAffinity = (decadeMatch / decadeWeight).coerceIn(0.0, 1.0)
+                // A strong profile for one catalog must not personalize the other catalog.
+                val hasTypeSignal = (tasteProfile.hasEnoughSignal &&
+                    (itemGenreWeights.isNotEmpty() || itemTopicWeights.isNotEmpty() || itemDecadeWeights.isNotEmpty())) ||
+                    likedCandidates.any { it.type == item.type }
                 val negativeGenreWeights = negativeGenres[item.type].orEmpty()
                 val negativeGenreTotal = negativeGenreWeights.values.sum().coerceAtLeast(1.0)
                 val negativeGenreAffinity = (item.genreIds.distinct().sumOf { negativeGenreWeights[it] ?: 0.0 } / negativeGenreTotal).coerceIn(0.0, 1.0)
@@ -222,10 +226,10 @@ object CineVersoIntelligence {
                     0.65 * (1.0 - voteConfidence)).coerceIn(0.0, 1.0)
                 val popularity = (ln(item.popularity.coerceAtLeast(0.0) + 1.0) / ln(101.0)).coerceIn(0.0, 1.0)
                 val typeBonus = if (tasteProfile.preferredMediaType == item.type) 0.06 else 0.0
-                val score = if (tasteProfile.hasEnoughSignal && itemGenreWeights.isNotEmpty()) {
+                val score = if (hasTypeSignal && itemGenreWeights.isNotEmpty()) {
                     (genreAffinity * 45.0 + topicAffinity * 8.0 + decadeAffinity * 15.0 + quality * 24.0 + popularity * 8.0 + typeBonus * 100.0)
                         .toInt().coerceIn(0, 100)
-                } else if (tasteProfile.hasEnoughSignal) {
+                } else if (hasTypeSignal) {
                     (topicAffinity * 50.0 + decadeAffinity * 18.0 + quality * 24.0 + popularity * 8.0 + typeBonus * 100.0)
                         .toInt().coerceIn(0, 100)
                 } else {
@@ -240,20 +244,20 @@ object CineVersoIntelligence {
                 val reasons = buildList {
                     if (userFeedback == "LIKE") add("Você marcou este título como gostei")
                     if (negativePenalty >= 3) add("Ajustado para evitar características que você não curtiu")
-                    if (tasteProfile.hasEnoughSignal && matchedGenres.isNotEmpty()) {
+                    if (hasTypeSignal && matchedGenres.isNotEmpty()) {
                         val best = matchedGenres.maxByOrNull { it.second }?.first
                         val genreName = best?.let { genreLabels[it] }
                         if (genreName != null) add("Combina com seu interesse em $genreName")
                     }
-                    if (tasteProfile.hasEnoughSignal && matchedTopics.isNotEmpty() && matchedGenres.isEmpty()) add("Temas próximos aos títulos que você curtiu")
-                    if (tasteProfile.hasEnoughSignal && decadeMatch > 0.0 && matchedGenres.isEmpty() && matchedTopics.isEmpty()) add("Década semelhante às suas escolhas")
+                    if (hasTypeSignal && matchedTopics.isNotEmpty() && matchedGenres.isEmpty()) add("Temas próximos aos títulos que você curtiu")
+                    if (hasTypeSignal && decadeMatch > 0.0 && matchedGenres.isEmpty() && matchedTopics.isEmpty()) add("Década semelhante às suas escolhas")
                     if (tasteProfile.hasEnoughSignal && tasteProfile.preferredMediaType == item.type) add(
                         if (item.type == "tv") "Você costuma acompanhar séries" else "Você costuma escolher filmes"
                     )
                     if (item.tmdbVoteAverage >= 7.0 && item.voteCount >= 100) add("Boa avaliação no TMDB")
                     if (isEmpty()) add("Uma descoberta para ampliar seu repertório")
                 }.take(2)
-                IntelligentRecommendation(item, adjustedScore, reasons, personalized = tasteProfile.hasEnoughSignal)
+                IntelligentRecommendation(item, adjustedScore, reasons, personalized = hasTypeSignal)
             }
             .sortedWith(compareByDescending<IntelligentRecommendation> { it.score }
                 .thenByDescending { it.item.popularity })
