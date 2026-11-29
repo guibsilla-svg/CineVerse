@@ -374,7 +374,11 @@ object TmdbClient {
         val crew = credits.optJSONArray("crew")
         val crewCreators = crew?.let { array ->
             (0 until array.length()).mapNotNull { array.optJSONObject(it) }
-                .filter { it.optString("job") in setOf("Director", "Creator", "Executive Producer") }
+                .filter { person ->
+                    val job = person.optString("job")
+                    if (type == "tv") job in setOf("Director", "Creator", "Executive Producer")
+                    else job == "Director"
+                }
                 .mapNotNull { it.optInt("id").takeIf { personId -> personId > 0 } }
         }.orEmpty()
         // TMDB exposes TV creators in details.created_by; aggregate crew credits may omit them.
