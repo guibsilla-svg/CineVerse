@@ -55,7 +55,7 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 ### Etapa 4 — Diversidade, robustez e descoberta contextual
 - Separação de afinidade de gênero, temas textuais e décadas para os catálogos de filmes e séries. Sinais positivos de um filme não elevam recomendações de séries (e vice-versa); a indicação de personalização e a fórmula de pontuação também exigem sinais efetivos no tipo do candidato, evitando que um perfil forte em filmes rotule séries como personalizadas sem evidência. Perfis legados sem mapas por tipo mantêm fallback compatível.
 - Deduplicação por tipo, título normalizado e ano.
-- Diversidade com limite de repetição por gênero e equilíbrio entre formatos quando há alternativas.
+- Diversidade com limite de repetição considerando todos os gêneros de cada título, penalidade gradual para combinações já recorrentes e equilíbrio entre filmes/séries; contagens de gênero permanecem isoladas por catálogo.
 - Feedback reversível diretamente nos cartões.
 - Filtros locais na tela Intelligence para alternar todos os resultados, somente filmes, somente séries ou somente títulos com afinidade personalizada; filtros não fazem novas chamadas ao TMDB.
 - Estados vazios distinguem perfil ainda insuficiente de catálogo sem novas combinações.
@@ -83,3 +83,9 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 - Deduplicação preventiva por tipo de mídia + ID TMDB antes da pontuação, evitando cards repetidos quando a API retorna payloads duplicados com títulos/metadados alternativos.
 - Exclusão exata e reversível de candidatos marcados como Já conheço ou Não é para mim.
 - Cobertura automatizada para limite de resultados, faixa de pontuação, validação de título/pôster, exclusão de itens já salvos por tipo, feedback negativo/positivo e duplicatas de ID.
+
+
+### Etapa 8 — Diversidade refinada
+- A seleção considera todos os gêneros associados a cada candidato, não apenas o primeiro gênero retornado pelo TMDB.
+- A repetição de combinações de gênero recebe penalidade gradual e o limite de repetição é aplicado por tipo de mídia.
+- Cobertura automatizada para diversidade com gêneros secundários e separação das contagens entre filmes e séries.
