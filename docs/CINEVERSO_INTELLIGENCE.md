@@ -26,7 +26,7 @@ Personalizar a descoberta de filmes e séries com base no comportamento real reg
 7. Nota e popularidade do TMDB como critérios auxiliares de qualidade e descoberta.
 
 ## Pontuação inicial
-Com perfil suficiente: afinidade de gênero (45%), temas recorrentes (8%), década (15%), qualidade ajustada pela quantidade de votos (24%), popularidade (8%) e pequeno ajuste de formato preferido. Quando os títulos antigos não possuem gêneros, temas textuais e décadas assumem o peso principal. Sem sinais suficientes, a ordenação usa qualidade e popularidade, sem fingir conhecer o gosto do usuário.
+Com perfil suficiente: afinidade de gênero (45%), temas recorrentes (8%), década (15%), qualidade ajustada pela quantidade de votos (24%), popularidade (8%) e pequeno ajuste de formato preferido. Quando os títulos antigos não possuem gêneros, temas textuais e décadas assumem o peso principal. Sem sinais suficientes, a ordenação usa qualidade e popularidade, sem fingir conhecer o gosto do usuário; a interface identifica essa pontuação como relevância, não como afinidade personalizada.
 
 Os títulos já existentes na coleção são removidos dos resultados. Filmes e séries usam pesos de gênero independentes, pois os catálogos de IDs do TMDB são distintos. O ranking remove duplicatas de título/tipo/ano e aplica uma seleção diversificada: limita a repetição do gênero dominante quando há alternativas e equilibra filmes e séries quando ambos estão disponíveis. Cada recomendação recebe até dois motivos legíveis, com nomes de gêneros em português.
 
