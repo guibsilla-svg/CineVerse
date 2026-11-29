@@ -521,6 +521,50 @@ class CineVersoIntelligenceTest {
         assertTrue(result.reasons.none { it.contains("interesse em") || it.contains("temas próximos") })
     }
 
+    @Test
+    fun rankingRespectsRequestedLimitAndKeepsScoresInRange() {
+        val candidates = (1..12).map { id ->
+            candidate(1200 + id, "Descoberta $id", listOf(if (id % 2 == 0) 18 else 28))
+        }
+        val profile = CineVersoIntelligence.buildProfile(emptyList(), emptySet())
+
+        val ranked = CineVersoIntelligence.rank(candidates, emptyList(), profile, limit = 5)
+
+        assertEquals(5, ranked.size)
+        assertTrue(ranked.all { it.score in 0..100 })
+    }
+
+    @Test
+    fun rankingExcludesCandidatesWithoutUsablePosterOrTitle() {
+        val valid = candidate(1220, "Título válido", listOf(18))
+        val noPoster = valid.copy(id = 1221, posterPath = null)
+        val noTitle = valid.copy(id = 1222, title = "   ")
+        val profile = CineVersoIntelligence.buildProfile(emptyList(), emptySet())
+
+        val ranked = CineVersoIntelligence.rank(
+            listOf(valid, noPoster, noTitle), emptyList(), profile
+        )
+
+        assertEquals(listOf(1220), ranked.map { it.item.id })
+    }
+
+    @Test
+    fun rankingDoesNotRecommendTitlesAlreadySavedForTheSameMediaType() {
+        val saved = MediaItem(
+            id = 55, tmdbId = 1223, title = "Já está na lista",
+            status = "WATCHED", mediaType = "movie"
+        )
+        val movie = candidate(1223, "Já está na lista", listOf(18))
+        val tvWithSameTmdbId = movie.copy(type = "tv")
+
+        val ranked = CineVersoIntelligence.rank(
+            listOf(movie, tvWithSameTmdbId), listOf(saved),
+            CineVersoIntelligence.buildProfile(listOf(saved), emptySet())
+        )
+
+        assertEquals(listOf("tv"), ranked.map { it.item.type })
+    }
+
     private fun candidate(
         id: Int,
         title: String,
