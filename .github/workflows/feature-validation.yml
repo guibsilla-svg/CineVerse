@@ -1,5 +1,5 @@
 name: CineVerso Feature Validation
-# Validates isolated UI fixes before merging.
+# Validates isolated UI fixes and CineVerso Intelligence before merging.
 
 on:
   push:
