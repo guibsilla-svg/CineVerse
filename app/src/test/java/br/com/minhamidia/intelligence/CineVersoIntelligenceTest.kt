@@ -325,6 +325,30 @@ class CineVersoIntelligenceTest {
         assertTrue(result.reasons.none { it.contains("interesse em") })
     }
 
+    @Test
+    fun positiveFeedbackImprovesAffinityForSimilarTitles() {
+        val first = MediaItem(
+            id = 36, tmdbId = 1003, title = "Drama favorito",
+            status = "WATCHED", genres = "18"
+        )
+        val library = listOf(first, first.copy(id = 37, tmdbId = 1004))
+        val profile = CineVersoIntelligence.buildProfile(library, emptySet())
+        val liked = candidate(1005, "Nova aventura espacial", listOf(28), year = "2020")
+        val similar = candidate(1006, "Outra aventura espacial", listOf(28), year = "2021")
+        val unrelated = candidate(1007, "Comédia romântica", listOf(35), year = "2021")
+
+        val baseline = CineVersoIntelligence.rank(
+            listOf(similar, unrelated), library, profile
+        ).associateBy { it.item.id }
+        val learned = CineVersoIntelligence.rank(
+            listOf(liked, similar, unrelated), library, profile,
+            feedback = mapOf("movie:1005" to "LIKE")
+        ).associateBy { it.item.id }
+
+        assertTrue(learned.getValue(1006).score > baseline.getValue(1006).score)
+        assertTrue(learned.getValue(1006).reasons.any { it.contains("interesse em") })
+    }
+
     private fun candidate(
         id: Int,
         title: String,
