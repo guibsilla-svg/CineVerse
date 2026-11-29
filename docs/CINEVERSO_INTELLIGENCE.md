@@ -102,3 +102,8 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 ### Etapa 10 — Controle do aprendizado local
 - A tela Intelligence oferece reinicialização explícita dos sinais de feedback (Gostei, Não é para mim e Já conheço), com confirmação.
 - A limpeza remove somente os dados locais de feedback e snapshots do Intelligence; Minha Lista, avaliações, favoritos e progresso permanecem intactos.
+
+
+### Etapa 11 — Usabilidade dos filtros
+- Adicionado comando Limpar filtros, exibido somente quando há filtros ativos, para restaurar Todos e desligar afinidade, nota 7+ e período 2020+ em um toque.
+- A ação é local e não dispara novas consultas ao TMDB.
