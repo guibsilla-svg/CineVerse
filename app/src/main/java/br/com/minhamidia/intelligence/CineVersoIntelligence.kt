@@ -284,13 +284,15 @@ object CineVersoIntelligence {
         }.distinct().size > 1
         val target = limit.coerceIn(1, 50)
         while (remaining.isNotEmpty() && selected.size < target) {
-            val eligible = remaining.filter { recommendation ->
+            val diverseEligible = remaining.filter { recommendation ->
                 val item = recommendation.item
                 val genres = item.genreIds.distinct()
                 genres.isEmpty() || !hasGenreAlternatives ||
                     genres.any { (genreCounts[item.type to it] ?: 0) < 3 }
             }
-            if (eligible.isEmpty()) break
+            // Diversity is a preference, never a reason to hide valid discoveries.
+            // If the available catalog is too narrow, relax the cap and fill the requested page.
+            val eligible = diverseEligible.ifEmpty { remaining }
             val next = eligible.maxWithOrNull(
                 compareBy<IntelligentRecommendation> { recommendation ->
                     val item = recommendation.item
