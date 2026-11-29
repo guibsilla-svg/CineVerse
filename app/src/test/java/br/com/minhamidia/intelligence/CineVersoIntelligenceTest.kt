@@ -20,11 +20,13 @@ class CineVersoIntelligenceTest {
             rating = 5,
             genres = "12"
         )
-        val profile = CineVersoIntelligence.buildProfile(listOf(saved), emptySet())
+        val secondSaved = saved.copy(id = 4, tmdbId = 102, title = "Outra aventura", overview = "Exploracao e viagens", year = "2018")
+        val library = listOf(saved, secondSaved)
+        val profile = CineVersoIntelligence.buildProfile(library, emptySet())
         val matching = candidate(201, "Outro universo", listOf(12))
         val unrelated = candidate(202, "Outra historia", listOf(35))
 
-        val ranked = CineVersoIntelligence.rank(listOf(unrelated, matching), listOf(saved), profile)
+        val ranked = CineVersoIntelligence.rank(listOf(unrelated, matching), library, profile)
 
         assertEquals(201, ranked.first().item.id)
         assertTrue(ranked.first().score > ranked.last().score)
@@ -42,11 +44,13 @@ class CineVersoIntelligenceTest {
             personalRating = 10,
             genres = "18"
         )
-        val profile = CineVersoIntelligence.buildProfile(listOf(saved), emptySet())
+        val secondSaved = saved.copy(id = 5, tmdbId = 103, title = "Outro drama antigo", year = "1992")
+        val library = listOf(saved, secondSaved)
+        val profile = CineVersoIntelligence.buildProfile(library, emptySet())
         val sameDecade = candidate(203, "Drama dos anos noventa", listOf(18), year = "1999")
         val otherDecade = candidate(204, "Drama atual", listOf(18), year = "2024")
 
-        val ranked = CineVersoIntelligence.rank(listOf(otherDecade, sameDecade), listOf(saved), profile)
+        val ranked = CineVersoIntelligence.rank(listOf(otherDecade, sameDecade), library, profile)
 
         assertEquals(203, ranked.first().item.id)
     }
