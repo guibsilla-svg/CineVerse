@@ -66,6 +66,13 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 - Explicações mais específicas, sempre ligadas a sinais verificáveis.
 - Integração gradual à Home, sem substituir a navegação atual antes de validação.
 
+
+### Etapa 5 — Descoberta contextual
+- Filtros locais combináveis para filmes/séries, afinidade personalizada, nota TMDB mínima de 7,0 e lançamentos de 2020 em diante.
+- Esses filtros operam sobre o conjunto já carregado: não disparam novas consultas nem alteram o ranking-base.
+- Os filtros de nota e período são critérios explícitos de exploração, não sinais de gosto aprendidos; a nota continua sendo exclusivamente a do TMDB.
+- A lista mantém a separação entre afinidade personalizada e relevância geral quando o perfil ainda não tem sinais suficientes.
+
 ## Proteções
 - Não alterar status, progresso de episódios, notas ou favoritos automaticamente.
 - Não criar duplicatas na coleção.
