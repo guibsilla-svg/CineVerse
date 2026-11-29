@@ -57,6 +57,7 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 - Deduplicação por tipo, título normalizado e ano.
 - Diversidade com limite de repetição por gênero e equilíbrio entre formatos quando há alternativas.
 - Feedback reversível diretamente nos cartões.
+- Filtros locais na tela Intelligence para alternar todos os resultados, somente filmes, somente séries ou somente títulos com afinidade personalizada; filtros não fazem novas chamadas ao TMDB.
 - Estados vazios distinguem perfil ainda insuficiente de catálogo sem novas combinações.
 - Busca TMDB com relaxamento progressivo de filtros, mantendo gênero como sinal prioritário.
 
