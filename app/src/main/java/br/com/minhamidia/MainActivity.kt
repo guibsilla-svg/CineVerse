@@ -545,12 +545,21 @@ class MainActivity : ComponentActivity() {
             var intelligenceItems by remember { mutableStateOf(emptyList<br.com.minhamidia.intelligence.IntelligentRecommendation>()) }
             var intelligenceMediaFilter by remember { mutableStateOf("Todos") }
             var intelligenceAffinityOnly by remember { mutableStateOf(false) }
-            val visibleIntelligenceItems = remember(intelligenceItems, intelligenceMediaFilter, intelligenceAffinityOnly) {
+            var intelligenceHighlyRatedOnly by remember { mutableStateOf(false) }
+            var intelligenceRecentOnly by remember { mutableStateOf(false) }
+            val visibleIntelligenceItems = remember(
+                intelligenceItems, intelligenceMediaFilter, intelligenceAffinityOnly,
+                intelligenceHighlyRatedOnly, intelligenceRecentOnly
+            ) {
                 intelligenceItems.filter { recommendation ->
+                    val item = recommendation.item
+                    val year = item.year.take(4).toIntOrNull() ?: 0
                     (intelligenceMediaFilter == "Todos" ||
-                        (intelligenceMediaFilter == "Filmes" && recommendation.item.type == "movie") ||
-                        (intelligenceMediaFilter == "Séries" && recommendation.item.type == "tv")) &&
-                        (!intelligenceAffinityOnly || recommendation.personalized)
+                        (intelligenceMediaFilter == "Filmes" && item.type == "movie") ||
+                        (intelligenceMediaFilter == "Séries" && item.type == "tv")) &&
+                        (!intelligenceAffinityOnly || recommendation.personalized) &&
+                        (!intelligenceHighlyRatedOnly || item.tmdbVoteAverage >= 7.0) &&
+                        (!intelligenceRecentOnly || year >= 2020)
                 }
             }
             var intelligenceCandidates by remember { mutableStateOf(emptyList<TmdbResult>()) }
@@ -1589,6 +1598,16 @@ class MainActivity : ComponentActivity() {
                                             selected = intelligenceAffinityOnly,
                                             onClick = { intelligenceAffinityOnly = !intelligenceAffinityOnly },
                                             label = { Text("Só afinidade", fontSize = 10.sp) }
+                                        )
+                                        FilterChip(
+                                            selected = intelligenceHighlyRatedOnly,
+                                            onClick = { intelligenceHighlyRatedOnly = !intelligenceHighlyRatedOnly },
+                                            label = { Text("Nota 7+", fontSize = 10.sp) }
+                                        )
+                                        FilterChip(
+                                            selected = intelligenceRecentOnly,
+                                            onClick = { intelligenceRecentOnly = !intelligenceRecentOnly },
+                                            label = { Text("2020+", fontSize = 10.sp) }
                                         )
                                     }
                                     when {
