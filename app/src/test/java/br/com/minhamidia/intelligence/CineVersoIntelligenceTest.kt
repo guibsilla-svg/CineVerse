@@ -593,6 +593,26 @@ class CineVersoIntelligenceTest {
         assertEquals(1, ranked.count { it.item.id == 1233 && it.item.type == "movie" })
     }
 
+    @Test
+    fun movieDislikeDoesNotPenalizeTvRecommendations() {
+        val dislikedMovie = candidate(1240, "Drama rejeitado", listOf(18), year = "2020")
+        val tvCandidate = candidate(1241, "Drama em série", listOf(18), year = "2021")
+            .copy(type = "tv")
+        val emptyProfile = CineVersoIntelligence.buildProfile(emptyList(), emptySet())
+
+        val baseline = CineVersoIntelligence.rank(
+            listOf(tvCandidate), emptyList(), emptyProfile
+        ).single()
+        val withMovieDislike = CineVersoIntelligence.rank(
+            listOf(tvCandidate), emptyList(), emptyProfile,
+            feedback = mapOf("movie:1240" to "DISLIKE"),
+            feedbackItems = listOf(dislikedMovie)
+        ).single()
+
+        assertEquals(baseline.score, withMovieDislike.score)
+        assertEquals(baseline.reasons, withMovieDislike.reasons)
+    }
+
     private fun candidate(
         id: Int,
         title: String,
