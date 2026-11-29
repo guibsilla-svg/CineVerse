@@ -1,0 +1,58 @@
+# CineVerso Intelligence
+
+## Objetivo
+Personalizar a descoberta de filmes e séries com base no comportamento real registrado localmente no CineVerso.
+
+## Princípios
+- O histórico e o perfil permanecem no aparelho.
+- O TMDB é usado somente como catálogo e fonte de metadados.
+- Nenhum serviço pago ou IA remota é requisito.
+- O motor é determinístico, explicável e pode ser testado sem rede.
+- A Minha Lista e as telas existentes continuam sendo a fonte de verdade do progresso.
+
+## Arquitetura
+- `intelligence/CineVersoIntelligence.kt`: perfil de gosto, pesos por gênero, pontuação e justificativas.
+- `data/TmdbClient.kt`: fornece os IDs de gêneros e os metadados públicos necessários para ordenar candidatos.
+- `MainActivity.kt`: apresenta a seção Intelligence e solicita candidatos ao TMDB; a lógica de pontuação fica fora da interface.
+- Room: fornece os títulos já salvos; esta etapa não altera o esquema nem exige migração.
+
+## Sinais utilizados
+1. Nota pessoal (0–10) ou avaliação legada (1–5).
+2. Títulos marcados como assistidos.
+3. Favoritos.
+4. Gêneros associados aos títulos da coleção.
+5. Preferência entre filmes e séries.
+6. Nota e popularidade do TMDB como critérios auxiliares de qualidade e descoberta.
+
+## Pontuação inicial
+Com perfil suficiente: afinidade de gênero (68%), qualidade ajustada pela quantidade de votos (24%), popularidade (8%) e pequeno ajuste de formato preferido. Sem sinais suficientes, a ordenação usa qualidade e popularidade, sem fingir conhecer o gosto do usuário.
+
+Os títulos já existentes na coleção são removidos dos resultados. Cada recomendação recebe até dois motivos legíveis.
+
+## Etapas de evolução
+### Etapa 1 — Base e recomendações personalizadas
+- Motor local de perfil e ranking.
+- IDs oficiais de gênero do TMDB.
+- Seção Intelligence com recomendações e motivos.
+- Sem alteração de banco.
+
+### Etapa 2 — Perfil cinematográfico
+- Preferências por gênero, década, idioma e país.
+- Atores e diretores recorrentes, obtidos sob demanda do TMDB.
+- Separar afinidade forte, afinidade emergente e descoberta.
+
+### Etapa 3 — Aprendizado de feedback
+- Ações explícitas: gostei, não é para mim e já conheço.
+- Recalcular pesos sem sobrescrever avaliações ou status da Minha Lista.
+- Persistência local apenas se a experiência exigir histórico de feedback.
+
+### Etapa 4 — Descoberta contextual
+- Recomendações por intenção e contexto.
+- Explicações mais específicas, sempre ligadas a sinais verificáveis.
+- Integração gradual à Home, sem substituir a navegação atual antes de validação.
+
+## Proteções
+- Não alterar status, progresso de episódios, notas ou favoritos automaticamente.
+- Não criar duplicatas na coleção.
+- Não enviar dados pessoais do histórico para a API.
+- Não realizar migração Room até existir um requisito de persistência novo e claro.
