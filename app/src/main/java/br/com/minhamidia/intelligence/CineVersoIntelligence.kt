@@ -96,13 +96,15 @@ object CineVersoIntelligence {
         candidates: List<TmdbResult>,
         library: List<MediaItem>,
         profile: CineTasteProfile,
-        limit: Int = 20
+        limit: Int = 20,
+        feedback: Map<String, String> = emptyMap()
     ): List<IntelligentRecommendation> {
         val savedIds = library.mapNotNull { media ->
             media.tmdbId?.let { "${it}:${media.mediaType}" }
         }.toSet()
         return candidates.asSequence()
             .filter { it.posterPath != null && "${it.id}:${it.type}" !in savedIds }
+            .filter { feedback["${it.type}:${it.id}"] != "KNOWN" && feedback["${it.type}:${it.id}"] != "DISLIKE" }
             .map { item ->
                 val matchedGenres = item.genreIds.mapNotNull { id ->
                     profile.genreWeights[id]?.let { id to it }
@@ -131,7 +133,10 @@ object CineVersoIntelligence {
                 } else {
                     (quality * 70.0 + popularity * 30.0).toInt().coerceIn(0, 100)
                 }
+                val userFeedback = feedback["${item.type}:${item.id}"]
+                val adjustedScore = (score + if (userFeedback == "LIKE") 12 else 0).coerceIn(0, 100)
                 val reasons = buildList {
+                    if (userFeedback == "LIKE") add("Você demonstrou interesse em títulos semelhantes")
                     if (matchedGenres.isNotEmpty()) {
                         val best = matchedGenres.maxByOrNull { it.second }?.first
                         val genreName = genreIds.entries.firstOrNull { it.value == best }?.key
@@ -145,7 +150,7 @@ object CineVersoIntelligence {
                     if (item.tmdbVoteAverage >= 7.0 && item.voteCount >= 100) add("Boa avaliação no TMDB")
                     if (isEmpty()) add("Uma descoberta para ampliar seu repertório")
                 }.take(2)
-                IntelligentRecommendation(item, score, reasons)
+                IntelligentRecommendation(item, adjustedScore, reasons)
             }
             .sortedWith(compareByDescending<IntelligentRecommendation> { it.score }
                 .thenByDescending { it.item.popularity })
