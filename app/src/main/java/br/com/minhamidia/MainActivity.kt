@@ -636,7 +636,7 @@ class MainActivity : ComponentActivity() {
                                 val cached = prefs.getString(cacheKey, null)
                                 if (cached != null) runCatching {
                                     val json = JSONObject(cached)
-                                    TmdbClient.TmdbIntelligenceMetadata(
+                                    TmdbIntelligenceMetadata(
                                         json.optString("language"),
                                         json.optJSONArray("countries")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty(),
                                         json.optJSONArray("cast")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty(),
