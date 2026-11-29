@@ -40,6 +40,13 @@ data class TmdbTrailer(val key: String, val name: String, val language: String)
 data class TmdbFranchise(val id: Int, val name: String, val overview: String, val parts: List<TmdbResult>, val posterPath: String? = null, val backdropPath: String? = null)
 data class TmdbFranchisePage(val franchises: List<TmdbFranchise>, val page: Int, val totalPages: Int)
 data class TmdbCastMember(val id: Int, val name: String, val character: String, val profilePath: String?)
+data class TmdbIntelligenceMetadata(
+    val language: String,
+    val countries: List<String>,
+    val castIds: List<Int>,
+    val directorIds: List<Int>
+)
+
 
 data class TmdbShareCardDetails(
     val leadActor: String,
@@ -343,6 +350,57 @@ object TmdbClient {
             posterPath = collection.optString("poster_path").takeIf { it.startsWith("/") } ?: titles.firstOrNull()?.posterPath,
             backdropPath = collection.optString("backdrop_path").takeIf { it.startsWith("/") }
         )
+    }
+
+    /** Small, bounded metadata sample used only to personalize catalog discovery. */
+    suspend fun intelligenceMetadata(id: Int, type: String, credential: String): TmdbIntelligenceMetadata {
+        val endpoint = if (type == "tv") "tv" else "movie"
+        val (details, credits) = coroutineScope {
+            val detailTask = async { requestObject("/$endpoint/$id", credential, mapOf("language" to "pt-BR")) }
+            val creditTask = async { requestObject("/$endpoint/$id/credits", credential, mapOf("language" to "pt-BR")) }
+            detailTask.await() to creditTask.await()
+        }
+        val countries = buildList {
+            val source = if (type == "tv") details.optJSONArray("origin_country") else details.optJSONArray("production_countries")
+            if (source != null) for (i in 0 until source.length()) {
+                val value = if (type == "tv") source.optString(i) else source.optJSONObject(i)?.optString("iso_3166_1").orEmpty()
+                if (value.length == 2 && value !in this) add(value)
+            }
+        }.take(3)
+        val cast = credits.optJSONArray("cast")
+        val castIds = cast?.let { array ->
+            (0 until minOf(array.length(), 6)).mapNotNull { array.optJSONObject(it)?.optInt("id")?.takeIf { idValue -> idValue > 0 } }
+        }.orEmpty()
+        val crew = credits.optJSONArray("crew")
+        val directors = crew?.let { array ->
+            (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+                .filter { it.optString("job") in setOf("Director", "Creator", "Executive Producer") }
+                .mapNotNull { it.optInt("id").takeIf { personId -> personId > 0 } }
+                .distinct().take(4)
+        }.orEmpty()
+        return TmdbIntelligenceMetadata(details.optString("original_language"), countries, castIds, directors)
+    }
+
+    suspend fun discoverIntelligence(
+        type: String,
+        genreIds: List<Int>,
+        languages: List<String>,
+        countries: List<String>,
+        castIds: List<Int>,
+        directorIds: List<Int>,
+        credential: String
+    ): List<TmdbResult> {
+        val media = if (type == "tv") "tv" else "movie"
+        val params = mutableMapOf(
+            "language" to "pt-BR", "sort_by" to "popularity.desc",
+            "include_adult" to "false", "vote_count.gte" to "10", "page" to "1"
+        )
+        if (genreIds.isNotEmpty()) params["with_genres"] = genreIds.distinct().take(3).joinToString("|")
+        if (languages.isNotEmpty()) params["with_original_language"] = languages.distinct().take(3).joinToString("|")
+        if (countries.isNotEmpty()) params[if (media == "tv") "with_origin_country" else "with_origin_country"] = countries.distinct().take(3).joinToString("|")
+        if (castIds.isNotEmpty()) params["with_cast"] = castIds.distinct().take(5).joinToString("|")
+        if (directorIds.isNotEmpty()) params["with_crew"] = directorIds.distinct().take(3).joinToString("|")
+        return request("/discover/$media", credential, params)
     }
 
     suspend fun cast(id: Int, type: String, credential: String): List<TmdbCastMember> {
