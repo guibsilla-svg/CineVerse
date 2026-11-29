@@ -1643,6 +1643,18 @@ class MainActivity : ComponentActivity() {
                                             label = { Text("2020+", fontSize = 10.sp) }
                                         )
                                     }
+                                    if (intelligenceMediaFilter != "Todos" || intelligenceAffinityOnly || intelligenceHighlyRatedOnly || intelligenceRecentOnly) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                            TextButton(onClick = {
+                                                intelligenceMediaFilter = "Todos"
+                                                intelligenceAffinityOnly = false
+                                                intelligenceHighlyRatedOnly = false
+                                                intelligenceRecentOnly = false
+                                            }) {
+                                                Text("Limpar filtros", color = Purple, fontSize = 10.sp)
+                                            }
+                                        }
+                                    }
                                     when {
                                         intelligenceLoading && intelligenceItems.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Purple) }
                                         intelligenceItems.isEmpty() -> Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
