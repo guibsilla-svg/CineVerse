@@ -279,20 +279,22 @@ object CineVersoIntelligence {
         val selected = mutableListOf<IntelligentRecommendation>()
         val genreCounts = mutableMapOf<Pair<String, Int>, Int>()
         val typeCounts = mutableMapOf<String, Int>()
-        val hasGenreAlternatives = scored.flatMap { recommendation ->
-            recommendation.item.genreIds.distinct().map { recommendation.item.type to it }
-        }.distinct().size > 1
+        // Diversity alternatives are catalog-specific: movie genre IDs and TV genre IDs
+        // belong to separate TMDB catalogs, so one catalog must not constrain the other.
+        val hasGenreAlternativesByType = scored.groupBy { it.item.type }.mapValues { (_, recommendations) ->
+            recommendations.flatMap { it.item.genreIds.distinct() }.distinct().size > 1
+        }
         val target = limit.coerceIn(1, 50)
         while (remaining.isNotEmpty() && selected.size < target) {
             val diverseEligible = remaining.filter { recommendation ->
                 val item = recommendation.item
                 val genres = item.genreIds.distinct()
-                genres.isEmpty() || !hasGenreAlternatives ||
+                genres.isEmpty() || hasGenreAlternativesByType[item.type] != true ||
                     genres.any { (genreCounts[item.type to it] ?: 0) < 3 }
             }
-            // Relax the cap only when the entire candidate pool has no genre alternatives.
-            // When alternatives exist, preserve the diversity ceiling even if that means a shorter list.
-            val eligible = if (hasGenreAlternatives) diverseEligible else remaining
+            // Relax the cap only for a media catalog whose entire candidate pool has one genre.
+            // Other catalogs keep their own diversity ceiling when genuine alternatives exist.
+            val eligible = diverseEligible
             if (eligible.isEmpty()) break
             val next = eligible.maxWithOrNull(
                 compareBy<IntelligentRecommendation> { recommendation ->
