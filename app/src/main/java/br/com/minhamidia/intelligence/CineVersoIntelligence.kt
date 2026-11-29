@@ -183,6 +183,9 @@ object CineVersoIntelligence {
             genreWeightsByType = feedbackGenres.mapValues { it.value.toMap() }
         )
         val scored = candidates.asSequence()
+            // TMDB IDs are unique inside each media catalog; discard duplicate payloads
+            // before ranking so alternate titles/metadata cannot create repeated cards.
+            .distinctBy { "${it.type}:${it.id}" }
             .filter { it.posterPath?.isNotBlank() == true && it.id > 0 && it.title.isNotBlank() && "${it.id}:${it.type}" !in savedIds }
             .filter { feedback["${it.type}:${it.id}"] != "KNOWN" && feedback["${it.type}:${it.id}"] != "DISLIKE" }
             .map { item ->
