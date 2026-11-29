@@ -407,7 +407,27 @@ object TmdbClient {
         if (countries.isNotEmpty()) params["with_origin_country"] = countries.distinct().take(3).joinToString("|")
         if (castIds.isNotEmpty()) params["with_cast"] = castIds.distinct().take(5).joinToString("|")
         if (directorIds.isNotEmpty()) params["with_crew"] = directorIds.distinct().take(3).joinToString("|")
-        return request("/discover/$media", credential, params)
+
+        // The complete intersection is the most personalized query, but it can be
+        // too restrictive for smaller profiles. Relax only one layer at a time:
+        // keep taste-defining genres, then preserve language/country before falling
+        // back to genre-only discovery. The caller may still blend trending titles.
+        val strict = request("/discover/$media", credential, params)
+        if (strict.size >= 12) return strict.distinctBy { it.id }
+
+        val withoutPeople = params.toMutableMap().apply {
+            remove("with_cast")
+            remove("with_crew")
+        }
+        val regional = request("/discover/$media", credential, withoutPeople)
+        val combined = (strict + regional).distinctBy { it.id }
+        if (combined.size >= 12 || genreIds.isEmpty()) return combined
+
+        val genreOnly = params.toMutableMap().apply {
+            keys.removeAll(setOf("with_original_language", "with_origin_country", "with_cast", "with_crew"))
+        }
+        val broad = request("/discover/$media", credential, genreOnly)
+        return (combined + broad).distinctBy { it.id }
     }
 
     suspend fun cast(id: Int, type: String, credential: String): List<TmdbCastMember> {
