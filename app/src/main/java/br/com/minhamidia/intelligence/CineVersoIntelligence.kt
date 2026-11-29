@@ -121,9 +121,26 @@ object CineVersoIntelligence {
         // Positive feedback becomes a local taste signal for future similar titles,
         // not merely a boost to the exact card that received the action.
         val likedCandidates = candidates.filter { feedback["${it.type}:${it.id}"] == "LIKE" }
+        val dislikedCandidates = candidates.filter { feedback["${it.type}:${it.id}"] == "DISLIKE" }
         val feedbackGenres = profile.genreWeightsByType.mapValues { it.value.toMutableMap() }.toMutableMap()
         val feedbackTopics = profile.topicWeights.toMutableMap()
         val feedbackDecades = profile.decadeWeights.toMutableMap()
+        val negativeGenres = mutableMapOf<String, MutableMap<Int, Double>>()
+        val negativeTopics = mutableMapOf<String, Double>()
+        val negativeDecades = mutableMapOf<String, Double>()
+        dislikedCandidates.forEach { disliked ->
+            val typeWeights = negativeGenres.getOrPut(disliked.type) { mutableMapOf() }
+            disliked.genreIds.distinct().forEach { id ->
+                typeWeights[id] = (typeWeights[id] ?: 0.0) + 1.0
+            }
+            tokenize("${disliked.title} ${disliked.overview}").distinct().forEach { token ->
+                negativeTopics[token] = (negativeTopics[token] ?: 0.0) + 0.65
+            }
+            disliked.year.take(4).toIntOrNull()?.let { year ->
+                val decade = "${(year / 10) * 10}s"
+                negativeDecades[decade] = (negativeDecades[decade] ?: 0.0) + 0.75
+            }
+        }
         likedCandidates.forEach { liked ->
             val typeWeights = feedbackGenres.getOrPut(liked.type) { mutableMapOf() }
             liked.genreIds.distinct().forEach { id ->
@@ -164,6 +181,14 @@ object CineVersoIntelligence {
                 val decadeMatch = candidateDecade?.let { tasteProfile.decadeWeights[it] } ?: 0.0
                 val decadeWeight = tasteProfile.decadeWeights.values.sum().coerceAtLeast(1.0)
                 val decadeAffinity = (decadeMatch / decadeWeight).coerceIn(0.0, 1.0)
+                val negativeGenreWeights = negativeGenres[item.type].orEmpty()
+                val negativeGenreTotal = negativeGenreWeights.values.sum().coerceAtLeast(1.0)
+                val negativeGenreAffinity = (item.genreIds.distinct().sumOf { negativeGenreWeights[it] ?: 0.0 } / negativeGenreTotal).coerceIn(0.0, 1.0)
+                val negativeTopicTotal = negativeTopics.values.sum().coerceAtLeast(1.0)
+                val negativeTopicAffinity = (candidateTokens.sumOf { negativeTopics[it] ?: 0.0 } / negativeTopicTotal).coerceIn(0.0, 1.0)
+                val negativeDecade = candidateDecade?.let { negativeDecades[it] } ?: 0.0
+                val negativeDecadeTotal = negativeDecades.values.sum().coerceAtLeast(1.0)
+                val negativeDecadeAffinity = (negativeDecade / negativeDecadeTotal).coerceIn(0.0, 1.0)
                 val voteConfidence = item.voteCount.toDouble() / (item.voteCount + 180.0)
                 val quality = ((item.tmdbVoteAverage / 10.0) * voteConfidence +
                     0.65 * (1.0 - voteConfidence)).coerceIn(0.0, 1.0)
@@ -179,9 +204,14 @@ object CineVersoIntelligence {
                     (quality * 70.0 + popularity * 30.0).toInt().coerceIn(0, 100)
                 }
                 val userFeedback = feedback["${item.type}:${item.id}"]
-                val adjustedScore = (score + if (userFeedback == "LIKE") 12 else 0).coerceIn(0, 100)
+                val positiveBoost = if (userFeedback == "LIKE") 12 else 0
+                // Negative feedback teaches the local ranker what to avoid, with a bounded penalty.
+                val negativePenalty = (negativeGenreAffinity * 12.0 +
+                    negativeTopicAffinity * 4.0 + negativeDecadeAffinity * 2.0).toInt().coerceIn(0, 18)
+                val adjustedScore = (score + positiveBoost - negativePenalty).coerceIn(0, 100)
                 val reasons = buildList {
                     if (userFeedback == "LIKE") add("Você marcou este título como gostei")
+                    if (negativePenalty >= 3) add("Ajustado para evitar características que você não curtiu")
                     if (tasteProfile.hasEnoughSignal && matchedGenres.isNotEmpty()) {
                         val best = matchedGenres.maxByOrNull { it.second }?.first
                         val genreName = best?.let { genreLabels[it] }
