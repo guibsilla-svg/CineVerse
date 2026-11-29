@@ -273,6 +273,41 @@ class CineVersoIntelligenceTest {
         assertTrue(result.reasons.any { it.contains("Ação") })
     }
 
+    @Test
+    fun candidatesWithInvalidIdentityOrBlankTitleAreDiscarded() {
+        val watched = MediaItem(
+            id = 31, tmdbId = 993, title = "Drama visto",
+            status = "WATCHED", genres = "18"
+        )
+        val library = listOf(watched, watched.copy(id = 32, tmdbId = 994))
+        val profile = CineVersoIntelligence.buildProfile(library, emptySet())
+        val invalidId = candidate(0, "Sem identificador", listOf(18))
+        val blankTitle = candidate(995, " ", listOf(18))
+        val valid = candidate(996, "Título válido", listOf(18))
+
+        val ranked = CineVersoIntelligence.rank(
+            listOf(invalidId, blankTitle, valid), library, profile
+        )
+
+        assertEquals(listOf(996), ranked.map { it.item.id })
+    }
+
+    @Test
+    fun duplicateNormalizationIgnoresAccentsAndLetterCase() {
+        val watched = MediaItem(
+            id = 33, tmdbId = 997, title = "Drama visto",
+            status = "WATCHED", genres = "18"
+        )
+        val library = listOf(watched, watched.copy(id = 34, tmdbId = 998))
+        val profile = CineVersoIntelligence.buildProfile(library, emptySet())
+        val first = candidate(999, "A Última Ação", listOf(18), year = "2021")
+        val duplicate = first.copy(id = 1000, title = "a ultima ação")
+
+        val ranked = CineVersoIntelligence.rank(listOf(first, duplicate), library, profile)
+
+        assertEquals(1, ranked.size)
+    }
+
     private fun candidate(
         id: Int,
         title: String,
