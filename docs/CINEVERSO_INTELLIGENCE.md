@@ -91,3 +91,9 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 - Cobertura automatizada para diversidade com gêneros secundários e separação das contagens entre filmes e séries.
 
 - Empates de pontuação e popularidade usam desempate estável por título normalizado, tipo e ID TMDB, evitando variações de ordem quando a API devolve candidatos em sequência diferente.
+
+
+### Etapa 9 — Robustez em catálogos restritos
+- A diversidade continua priorizando gêneros e formatos menos repetidos, mas deixa de bloquear resultados válidos quando o catálogo disponível não oferece alternativas suficientes.
+- Fallback gradual garante que a tela possa preencher a quantidade solicitada sem sacrificar a ordem determinística.
+- Teste de regressão cobre catálogos concentrados em um único gênero.
