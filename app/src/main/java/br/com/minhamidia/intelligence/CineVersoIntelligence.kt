@@ -113,15 +113,19 @@ object CineVersoIntelligence {
         library: List<MediaItem>,
         profile: CineTasteProfile,
         limit: Int = 20,
-        feedback: Map<String, String> = emptyMap()
+        feedback: Map<String, String> = emptyMap(),
+        feedbackItems: List<TmdbResult> = emptyList()
     ): List<IntelligentRecommendation> {
         val savedIds = library.mapNotNull { media ->
             media.tmdbId?.let { "${it}:${media.mediaType}" }
         }.toSet()
         // Positive feedback becomes a local taste signal for future similar titles,
         // not merely a boost to the exact card that received the action.
-        val likedCandidates = candidates.filter { feedback["${it.type}:${it.id}"] == "LIKE" }
-        val dislikedCandidates = candidates.filter { feedback["${it.type}:${it.id}"] == "DISLIKE" }
+        // Keep lightweight local snapshots of explicit feedback so learning survives
+        // when TMDB rotates the current discovery page or the app is reopened.
+        val feedbackPool = (candidates + feedbackItems).distinctBy { "${it.type}:${it.id}" }
+        val likedCandidates = feedbackPool.filter { feedback["${it.type}:${it.id}"] == "LIKE" }
+        val dislikedCandidates = feedbackPool.filter { feedback["${it.type}:${it.id}"] == "DISLIKE" }
         val feedbackGenres = profile.genreWeightsByType.mapValues { it.value.toMutableMap() }.toMutableMap()
         val feedbackTopics = profile.topicWeights.toMutableMap()
         val feedbackDecades = profile.decadeWeights.toMutableMap()
