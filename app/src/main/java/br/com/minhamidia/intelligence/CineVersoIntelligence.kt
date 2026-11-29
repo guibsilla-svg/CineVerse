@@ -15,7 +15,8 @@ data class CineTasteProfile(
     val ratedTitles: Int,
     val watchedTitles: Int,
     val favoriteTitles: Int,
-    val hasEnoughSignal: Boolean
+    val hasEnoughSignal: Boolean,
+    val genreWeightsByType: Map<String, Map<Int, Double>> = emptyMap()
 )
 
 data class IntelligentRecommendation(
@@ -64,11 +65,14 @@ object CineVersoIntelligence {
             Triple(item, strength, isFavorite)
         }
         val genreWeights = mutableMapOf<Int, Double>()
+        val genreWeightsByType = mutableMapOf<String, MutableMap<Int, Double>>()
         val topicWeights = mutableMapOf<String, Double>()
         val decadeWeights = mutableMapOf<String, Double>()
         signals.forEach { (item, strength, _) ->
             parseGenres(item.genres).forEach { id ->
                 genreWeights[id] = (genreWeights[id] ?: 0.0) + strength
+                val typeWeights = genreWeightsByType.getOrPut(item.mediaType) { mutableMapOf() }
+                typeWeights[id] = (typeWeights[id] ?: 0.0) + strength
             }
             tokenize("${item.title} ${item.overview}").distinct().forEach { token ->
                 topicWeights[token] = (topicWeights[token] ?: 0.0) + strength
@@ -88,7 +92,8 @@ object CineVersoIntelligence {
             ratedTitles = signals.count { it.first.personalRating > 0 || it.first.rating > 0 },
             watchedTitles = items.count { it.status == "WATCHED" },
             favoriteTitles = items.count { it.id.toString() in favoriteIds },
-            hasEnoughSignal = signals.size >= 2 && (genreWeights.isNotEmpty() || topicWeights.isNotEmpty())
+            hasEnoughSignal = signals.size >= 2 && (genreWeights.isNotEmpty() || topicWeights.isNotEmpty()),
+            genreWeightsByType = genreWeightsByType.mapValues { it.value.toMap() }
         )
     }
 
@@ -106,10 +111,14 @@ object CineVersoIntelligence {
             .filter { it.posterPath != null && "${it.id}:${it.type}" !in savedIds }
             .filter { feedback["${it.type}:${it.id}"] != "KNOWN" && feedback["${it.type}:${it.id}"] != "DISLIKE" }
             .map { item ->
+                // TMDB movie and TV genre IDs belong to separate catalogs.
+                // Never compare a candidate against another media type's genre profile.
+                val itemGenreWeights = profile.genreWeightsByType[item.type]
+                    ?: if (profile.genreWeightsByType.isEmpty()) profile.genreWeights else emptyMap()
                 val matchedGenres = item.genreIds.mapNotNull { id ->
-                    profile.genreWeights[id]?.let { id to it }
+                    itemGenreWeights[id]?.let { id to it }
                 }
-                val totalWeight = profile.genreWeights.values.sum().coerceAtLeast(1.0)
+                val totalWeight = itemGenreWeights.values.sum().coerceAtLeast(1.0)
                 val genreAffinity = (matchedGenres.sumOf { it.second } / totalWeight).coerceIn(0.0, 1.0)
                 val candidateTokens = tokenize("${item.title} ${item.overview}").toSet()
                 val matchedTopics = profile.topicWeights.filterKeys { it in candidateTokens }
@@ -124,7 +133,7 @@ object CineVersoIntelligence {
                     0.65 * (1.0 - voteConfidence)).coerceIn(0.0, 1.0)
                 val popularity = (ln(item.popularity.coerceAtLeast(0.0) + 1.0) / ln(101.0)).coerceIn(0.0, 1.0)
                 val typeBonus = if (profile.preferredMediaType == item.type) 0.06 else 0.0
-                val score = if (profile.hasEnoughSignal && profile.genreWeights.isNotEmpty()) {
+                val score = if (profile.hasEnoughSignal && itemGenreWeights.isNotEmpty()) {
                     (genreAffinity * 45.0 + topicAffinity * 8.0 + decadeAffinity * 15.0 + quality * 24.0 + popularity * 8.0 + typeBonus * 100.0)
                         .toInt().coerceIn(0, 100)
                 } else if (profile.hasEnoughSignal) {
