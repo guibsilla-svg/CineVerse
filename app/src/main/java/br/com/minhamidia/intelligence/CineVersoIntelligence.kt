@@ -186,13 +186,17 @@ object CineVersoIntelligence {
         val selected = mutableListOf<IntelligentRecommendation>()
         val genreCounts = mutableMapOf<Pair<String, Int>, Int>()
         val typeCounts = mutableMapOf<String, Int>()
+        val hasGenreAlternatives = scored.mapNotNull { recommendation ->
+            recommendation.item.genreIds.firstOrNull()?.let { recommendation.item.type to it }
+        }.distinct().size > 1
         val target = limit.coerceIn(1, 50)
         while (remaining.isNotEmpty() && selected.size < target) {
             val eligible = remaining.filter { recommendation ->
                 val item = recommendation.item
                 val primaryGenre = item.genreIds.firstOrNull()
-                primaryGenre == null || (genreCounts[item.type to primaryGenre] ?: 0) < 3
-            }.ifEmpty { remaining }
+                primaryGenre == null || !hasGenreAlternatives || (genreCounts[item.type to primaryGenre] ?: 0) < 3
+            }
+            if (eligible.isEmpty()) break
             val next = eligible.maxWithOrNull(
                 compareBy<IntelligentRecommendation> { recommendation ->
                     val item = recommendation.item
