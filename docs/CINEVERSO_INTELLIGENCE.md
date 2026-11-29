@@ -53,7 +53,7 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 - Recalcular recomendações sem sobrescrever avaliações ou status da Minha Lista.
 
 ### Etapa 4 — Diversidade, robustez e descoberta contextual
-- Separação de afinidade de gênero para os catálogos de filmes e séries.
+- Separação de afinidade de gênero, temas textuais e décadas para os catálogos de filmes e séries. Sinais positivos de um filme não elevam recomendações de séries (e vice-versa); perfis legados sem mapas por tipo mantêm fallback compatível.
 - Deduplicação por tipo, título normalizado e ano.
 - Diversidade com limite de repetição por gênero e equilíbrio entre formatos quando há alternativas.
 - Feedback reversível diretamente nos cartões.
