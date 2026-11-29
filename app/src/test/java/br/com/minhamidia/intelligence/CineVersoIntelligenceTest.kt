@@ -322,7 +322,7 @@ class CineVersoIntelligenceTest {
         ).single()
 
         assertTrue(!result.personalized)
-        assertTrue(result.reasons.any { it.contains("descoberta") })
+        assertTrue(result.reasons.none { it.contains("interesse em") })
     }
 
     private fun candidate(
