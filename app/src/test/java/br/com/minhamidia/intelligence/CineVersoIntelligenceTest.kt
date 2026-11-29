@@ -522,6 +522,41 @@ class CineVersoIntelligenceTest {
     }
 
     @Test
+    fun diversityAccountsForAllGenresInsteadOfOnlyTheFirstGenre() {
+        val repeated = (1..5).map { id ->
+            candidate(1300 + id, "Ação e drama $id", listOf(28, 18))
+                .copy(popularity = 100.0 - id)
+        }
+        val alternative = candidate(1310, "Drama e mistério", listOf(18, 9648))
+            .copy(popularity = 1.0)
+        val profile = CineVersoIntelligence.buildProfile(emptyList(), emptySet())
+
+        val ranked = CineVersoIntelligence.rank(
+            repeated + alternative, emptyList(), profile, limit = 6
+        )
+
+        assertTrue(ranked.any { it.item.id == 1310 })
+    }
+
+    @Test
+    fun diversityKeepsMovieAndTvGenreCountsIndependent() {
+        val movies = (1..4).map { id ->
+            candidate(1320 + id, "Filme de ação $id", listOf(28))
+        }
+        val series = (1..2).map { id ->
+            candidate(1330 + id, "Série de ação $id", listOf(10759)).copy(type = "tv")
+        }
+        val profile = CineVersoIntelligence.buildProfile(emptyList(), emptySet())
+
+        val ranked = CineVersoIntelligence.rank(
+            movies + series, emptyList(), profile, limit = 6
+        )
+
+        assertTrue(ranked.count { it.item.type == "tv" } >= 1)
+        assertTrue(ranked.count { it.item.type == "movie" } >= 1)
+    }
+
+    @Test
     fun rankingRespectsRequestedLimitAndKeepsScoresInRange() {
         val candidates = (1..12).map { id ->
             candidate(1200 + id, "Descoberta $id", listOf(if (id % 2 == 0) 18 else 28))
