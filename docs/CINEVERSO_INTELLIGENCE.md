@@ -11,7 +11,7 @@ Personalizar a descoberta de filmes e séries com base no comportamento real reg
 - A Minha Lista e as telas existentes continuam sendo a fonte de verdade do progresso.
 
 ## Arquitetura
-- `intelligence/CineVersoIntelligence.kt`: perfil de gosto, pesos por gênero, pontuação e justificativas.
+- `intelligence/CineVersoIntelligence.kt`: perfil de gosto, pesos por gênero separados por tipo de mídia, pontuação, diversidade e justificativas.
 - `data/TmdbClient.kt`: fornece os IDs de gêneros e os metadados públicos necessários para ordenar candidatos.
 - `MainActivity.kt`: apresenta a seção Intelligence e solicita candidatos ao TMDB; a lógica de pontuação fica fora da interface.
 - Room: fornece os títulos já salvos; esta etapa não altera o esquema nem exige migração.
@@ -28,7 +28,7 @@ Personalizar a descoberta de filmes e séries com base no comportamento real reg
 ## Pontuação inicial
 Com perfil suficiente: afinidade de gênero (45%), temas recorrentes (8%), década (15%), qualidade ajustada pela quantidade de votos (24%), popularidade (8%) e pequeno ajuste de formato preferido. Quando os títulos antigos não possuem gêneros, temas textuais e décadas assumem o peso principal. Sem sinais suficientes, a ordenação usa qualidade e popularidade, sem fingir conhecer o gosto do usuário.
 
-Os títulos já existentes na coleção são removidos dos resultados. Cada recomendação recebe até dois motivos legíveis.
+Os títulos já existentes na coleção são removidos dos resultados. Filmes e séries usam pesos de gênero independentes, pois os catálogos de IDs do TMDB são distintos. O ranking remove duplicatas de título/tipo/ano e aplica uma seleção diversificada: limita a repetição do gênero dominante quando há alternativas e equilibra filmes e séries quando ambos estão disponíveis. Cada recomendação recebe até dois motivos legíveis, com nomes de gêneros em português.
 
 ## Etapas de evolução
 ### Etapa 1 — Base e recomendações personalizadas
@@ -43,16 +43,24 @@ Os títulos já existentes na coleção são removidos dos resultados. Cada reco
 - Atores e diretores recorrentes, obtidos sob demanda do TMDB a partir de até seis títulos relevantes.
 - Idiomas originais e países de origem recorrentes, extraídos dos mesmos títulos.
 - Metadados de perfil armazenados em cache local nas preferências do app; não são enviados como histórico pessoal.
-- Descoberta usa filtros oficiais do TMDB para gênero, idioma, país, elenco e equipe, com fallback para tendências quando o cruzamento não retorna resultados.
+- Descoberta usa filtros oficiais do TMDB para gênero, idioma, país, elenco e equipe. Quando a interseção fica restritiva, relaxa primeiro elenco/equipe, depois idioma/país e preserva o gênero antes de recorrer às tendências.
 - Separar afinidade forte, afinidade emergente e descoberta.
 
 ### Etapa 3 — Aprendizado de feedback
 - Ações explícitas: gostei, não é para mim e já conheço.
 - Feedback persistido localmente em preferências do aplicativo, separado do banco da Minha Lista.
-- Gostei aumenta a pontuação de títulos semelhantes; não é para mim e já conheço retiram aquele candidato da lista personalizada.
+- Gostei aumenta a pontuação daquele candidato; não é para mim e já conheço retiram aquele candidato da lista personalizada. As três escolhas podem ser desfeitas pelo próprio botão, sem alterar a Minha Lista.
 - Recalcular recomendações sem sobrescrever avaliações ou status da Minha Lista.
 
-### Etapa 4 — Descoberta contextual
+### Etapa 4 — Diversidade, robustez e descoberta contextual
+- Separação de afinidade de gênero para os catálogos de filmes e séries.
+- Deduplicação por tipo, título normalizado e ano.
+- Diversidade com limite de repetição por gênero e equilíbrio entre formatos quando há alternativas.
+- Feedback reversível diretamente nos cartões.
+- Estados vazios distinguem perfil ainda insuficiente de catálogo sem novas combinações.
+- Busca TMDB com relaxamento progressivo de filtros, mantendo gênero como sinal prioritário.
+
+### Etapa 5 — Descoberta contextual
 - Recomendações por intenção e contexto.
 - Explicações mais específicas, sempre ligadas a sinais verificáveis.
 - Integração gradual à Home, sem substituir a navegação atual antes de validação.
