@@ -157,14 +157,14 @@ object CineVersoIntelligence {
                 val adjustedScore = (score + if (userFeedback == "LIKE") 12 else 0).coerceIn(0, 100)
                 val reasons = buildList {
                     if (userFeedback == "LIKE") add("Você demonstrou interesse em títulos semelhantes")
-                    if (matchedGenres.isNotEmpty()) {
+                    if (profile.hasEnoughSignal && matchedGenres.isNotEmpty()) {
                         val best = matchedGenres.maxByOrNull { it.second }?.first
                         val genreName = best?.let { genreLabels[it] }
                         if (genreName != null) add("Combina com seu interesse em $genreName")
                     }
-                    if (matchedTopics.isNotEmpty() && matchedGenres.isEmpty()) add("Temas próximos aos títulos que você curtiu")
-                    if (decadeMatch > 0.0 && matchedGenres.isEmpty() && matchedTopics.isEmpty()) add("Década semelhante às suas escolhas")
-                    if (profile.preferredMediaType == item.type) add(
+                    if (profile.hasEnoughSignal && matchedTopics.isNotEmpty() && matchedGenres.isEmpty()) add("Temas próximos aos títulos que você curtiu")
+                    if (profile.hasEnoughSignal && decadeMatch > 0.0 && matchedGenres.isEmpty() && matchedTopics.isEmpty()) add("Década semelhante às suas escolhas")
+                    if (profile.hasEnoughSignal && profile.preferredMediaType == item.type) add(
                         if (item.type == "tv") "Você costuma acompanhar séries" else "Você costuma escolher filmes"
                     )
                     if (item.tmdbVoteAverage >= 7.0 && item.voteCount >= 100) add("Boa avaliação no TMDB")
