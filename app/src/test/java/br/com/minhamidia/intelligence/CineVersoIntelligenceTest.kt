@@ -221,6 +221,58 @@ class CineVersoIntelligenceTest {
         assertTrue(ranked.getValue("tv").reasons.none { it.contains("interesse em Acao") })
     }
 
+    @Test
+    fun duplicateCatalogEntriesWithSameTitleTypeAndYearAppearOnlyOnce() {
+        val watched = MediaItem(
+            id = 25, tmdbId = 970, title = "Drama visto",
+            status = "WATCHED", genres = "18"
+        )
+        val library = listOf(watched, watched.copy(id = 26, tmdbId = 971))
+        val profile = CineVersoIntelligence.buildProfile(library, emptySet())
+        val first = candidate(972, "O Mesmo Filme", listOf(18), year = "2022")
+        val duplicate = first.copy(id = 973, title = "o mesmo filme", popularity = 99.0)
+
+        val ranked = CineVersoIntelligence.rank(listOf(first, duplicate), library, profile)
+
+        assertEquals(1, ranked.size)
+    }
+
+    @Test
+    fun recommendationListLimitsDominantGenreWhenAlternativesExist() {
+        val watched = MediaItem(
+            id = 27, tmdbId = 980, title = "Ação vista",
+            status = "WATCHED", genres = "28"
+        )
+        val library = listOf(watched, watched.copy(id = 28, tmdbId = 981))
+        val profile = CineVersoIntelligence.buildProfile(library, emptySet())
+        val actionCandidates = (982..986).map {
+            candidate(it, "Ação $it", listOf(28)).copy(popularity = 50.0)
+        }
+        val alternative = candidate(987, "Outra proposta", listOf(35)).copy(popularity = 50.0)
+
+        val ranked = CineVersoIntelligence.rank(
+            actionCandidates + alternative, library, profile, limit = 6
+        )
+
+        assertTrue(ranked.count { 28 in it.item.genreIds } <= 3)
+        assertTrue(ranked.any { 35 in it.item.genreIds })
+    }
+
+    @Test
+    fun genreExplanationsUseLocalizedDisplayNames() {
+        val watched = MediaItem(
+            id = 29, tmdbId = 990, title = "Ação vista",
+            status = "WATCHED", genres = "28"
+        )
+        val library = listOf(watched, watched.copy(id = 30, tmdbId = 991))
+        val profile = CineVersoIntelligence.buildProfile(library, emptySet())
+        val recommendation = candidate(992, "Nova aventura", listOf(28))
+
+        val result = CineVersoIntelligence.rank(listOf(recommendation), library, profile).single()
+
+        assertTrue(result.reasons.any { it.contains("Ação") })
+    }
+
     private fun candidate(
         id: Int,
         title: String,
