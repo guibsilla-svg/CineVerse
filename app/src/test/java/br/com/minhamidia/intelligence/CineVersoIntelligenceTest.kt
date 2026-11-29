@@ -574,6 +574,22 @@ class CineVersoIntelligenceTest {
     }
 
     @Test
+    fun narrowSingleGenreCatalogStillFillsRequestedRecommendationLimit() {
+        val candidates = (1..10).map { id ->
+            candidate(1400 + id, "Drama disponível $id", listOf(18))
+                .copy(popularity = 50.0 - id)
+        }
+        val profile = CineVersoIntelligence.buildProfile(emptyList(), emptySet())
+
+        val ranked = CineVersoIntelligence.rank(
+            candidates, emptyList(), profile, limit = 8
+        )
+
+        assertEquals(8, ranked.size)
+        assertEquals(8, ranked.map { it.item.id }.distinct().size)
+    }
+
+    @Test
     fun rankingRespectsRequestedLimitAndKeepsScoresInRange() {
         val candidates = (1..12).map { id ->
             candidate(1200 + id, "Descoberta $id", listOf(if (id % 2 == 0) 18 else 28))
