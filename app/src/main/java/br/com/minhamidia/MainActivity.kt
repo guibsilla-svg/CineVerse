@@ -544,6 +544,7 @@ class MainActivity : ComponentActivity() {
             var intelligenceItems by remember { mutableStateOf(emptyList<br.com.minhamidia.intelligence.IntelligentRecommendation>()) }
             var intelligenceLoading by remember { mutableStateOf(false) }
             var intelligenceError by remember { mutableStateOf("") }
+            var intelligenceRefreshToken by remember { mutableIntStateOf(0) }
             var intelligenceFeedback by remember { mutableStateOf(prefs.getStringSet("intelligence_feedback", emptySet())?.toSet().orEmpty()) }
             val intelligenceFeedbackMap = remember(intelligenceFeedback) {
                 intelligenceFeedback.mapNotNull { entry ->
@@ -617,7 +618,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(page, apiKey, tasteProfileKey, favorites, intelligenceFeedback) {
+            LaunchedEffect(page, apiKey, tasteProfileKey, favorites, intelligenceFeedback, intelligenceRefreshToken) {
                 if (page == "Intelligence") {
                     if (apiKey.isBlank()) {
                         intelligenceItems = emptyList()
@@ -1479,11 +1480,22 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
-                                    Text("RECOMENDAÇÕES PARA VOCÊ", color = Purple, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("RECOMENDAÇÕES PARA VOCÊ", color = Purple, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { intelligenceRefreshToken++ }, enabled = !intelligenceLoading) {
+                                            Text(if (intelligenceLoading) "Atualizando..." else "Atualizar", color = Purple, fontSize = 10.sp)
+                                        }
+                                    }
                                     when {
                                         intelligenceLoading && intelligenceItems.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Purple) }
-                                        intelligenceItems.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                        intelligenceItems.isEmpty() -> Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                             Text(intelligenceError.ifBlank { "Ainda não encontramos recomendações. Continue usando o CineVerso para formar seu perfil." }, color = Muted, fontSize = 12.sp)
+                                            Spacer(Modifier.height(12.dp))
+                                            if (apiKey.isBlank()) {
+                                                OutlinedButton(onClick = { showKey = true }) { Text("Configurar TMDB") }
+                                            } else {
+                                                OutlinedButton(onClick = { intelligenceRefreshToken++ }, enabled = !intelligenceLoading) { Text("Tentar novamente") }
+                                            }
                                         }
                                         else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                                             items(intelligenceItems, key = { "${it.item.type}-${it.item.id}" }) { recommendation ->
