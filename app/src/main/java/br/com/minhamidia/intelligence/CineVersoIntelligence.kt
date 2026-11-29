@@ -22,7 +22,8 @@ data class CineTasteProfile(
 data class IntelligentRecommendation(
     val item: TmdbResult,
     val score: Int,
-    val reasons: List<String>
+    val reasons: List<String>,
+    val personalized: Boolean = true
 )
 
 object CineVersoIntelligence {
@@ -169,7 +170,7 @@ object CineVersoIntelligence {
                     if (item.tmdbVoteAverage >= 7.0 && item.voteCount >= 100) add("Boa avaliação no TMDB")
                     if (isEmpty()) add("Uma descoberta para ampliar seu repertório")
                 }.take(2)
-                IntelligentRecommendation(item, adjustedScore, reasons)
+                IntelligentRecommendation(item, adjustedScore, reasons, personalized = profile.hasEnoughSignal)
             }
             .sortedWith(compareByDescending<IntelligentRecommendation> { it.score }
                 .thenByDescending { it.item.popularity })
