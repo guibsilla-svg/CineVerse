@@ -197,8 +197,8 @@ class CineVersoIntelligenceTest {
 
         assertTrue((profile.genreWeightsByType["movie"]?.get(28) ?: 0.0) > 0.0)
         assertTrue((profile.genreWeightsByType["tv"]?.get(10759) ?: 0.0) > 0.0)
-        assertEquals(null, profile.genreWeightsByType["movie"]?.get(10759))
-        assertEquals(null, profile.genreWeightsByType["tv"]?.get(28))
+        assertTrue(profile.genreWeightsByType["movie"]?.containsKey(10759) != true)
+        assertTrue(profile.genreWeightsByType["tv"]?.containsKey(28) != true)
     }
 
     @Test
