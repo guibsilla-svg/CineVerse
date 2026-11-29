@@ -97,3 +97,8 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 - A diversidade continua priorizando gêneros e formatos menos repetidos, mas deixa de bloquear resultados válidos quando o catálogo disponível não oferece alternativas suficientes.
 - Fallback gradual garante que a tela possa preencher a quantidade solicitada sem sacrificar a ordem determinística.
 - Teste de regressão cobre catálogos concentrados em um único gênero.
+
+
+### Etapa 10 — Controle do aprendizado local
+- A tela Intelligence oferece reinicialização explícita dos sinais de feedback (Gostei, Não é para mim e Já conheço), com confirmação.
+- A limpeza remove somente os dados locais de feedback e snapshots do Intelligence; Minha Lista, avaliações, favoritos e progresso permanecem intactos.
