@@ -276,32 +276,36 @@ object CineVersoIntelligence {
         val selected = mutableListOf<IntelligentRecommendation>()
         val genreCounts = mutableMapOf<Pair<String, Int>, Int>()
         val typeCounts = mutableMapOf<String, Int>()
-        val hasGenreAlternatives = scored.mapNotNull { recommendation ->
-            recommendation.item.genreIds.firstOrNull()?.let { recommendation.item.type to it }
+        val hasGenreAlternatives = scored.flatMap { recommendation ->
+            recommendation.item.genreIds.distinct().map { recommendation.item.type to it }
         }.distinct().size > 1
         val target = limit.coerceIn(1, 50)
         while (remaining.isNotEmpty() && selected.size < target) {
             val eligible = remaining.filter { recommendation ->
                 val item = recommendation.item
-                val primaryGenre = item.genreIds.firstOrNull()
-                primaryGenre == null || !hasGenreAlternatives || (genreCounts[item.type to primaryGenre] ?: 0) < 3
+                val genres = item.genreIds.distinct()
+                genres.isEmpty() || !hasGenreAlternatives ||
+                    genres.any { (genreCounts[item.type to it] ?: 0) < 3 }
             }
             if (eligible.isEmpty()) break
             val next = eligible.maxWithOrNull(
                 compareBy<IntelligentRecommendation> { recommendation ->
                     val item = recommendation.item
-                    val primaryGenre = item.genreIds.firstOrNull()
-                    val genreCount = primaryGenre?.let { genreCounts[item.type to it] } ?: 0
+                    val genres = item.genreIds.distinct()
+                    val genreCountsForItem = genres.map { genreCounts[item.type to it] ?: 0 }
+                    val leastUsedGenre = genreCountsForItem.minOrNull() ?: 0
+                    val mostUsedGenre = genreCountsForItem.maxOrNull() ?: 0
                     val typeCount = typeCounts[item.type] ?: 0
                     val availableTypes = scored.map { it.item.type }.distinct().size
                     val mediaBalanceBonus = if (availableTypes > 1 && typeCount < (selected.size + 1) / availableTypes) 4 else 0
-                    val genreNoveltyBonus = when (genreCount) { 0 -> 5; 1 -> 2; else -> 0 }
-                    recommendation.score + mediaBalanceBonus + genreNoveltyBonus
+                    val genreNoveltyBonus = when (leastUsedGenre) { 0 -> 5; 1 -> 2; else -> 0 }
+                    val repetitionPenalty = (mostUsedGenre.coerceAtMost(3) * 2)
+                    recommendation.score + mediaBalanceBonus + genreNoveltyBonus - repetitionPenalty
                 }.thenBy { it.item.popularity }
             ) ?: break
             selected.add(next)
             remaining.remove(next)
-            next.item.genreIds.firstOrNull()?.let { id ->
+            next.item.genreIds.distinct().forEach { id ->
                 val key = next.item.type to id
                 genreCounts[key] = (genreCounts[key] ?: 0) + 1
             }
