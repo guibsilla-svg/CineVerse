@@ -26,6 +26,16 @@ data class IntelligentRecommendation(
 )
 
 object CineVersoIntelligence {
+    private val genreLabels = mapOf(
+        28 to "Ação", 12 to "Aventura", 16 to "Animação", 35 to "Comédia",
+        80 to "Crime", 99 to "Documentário", 18 to "Drama", 10751 to "Família",
+        14 to "Fantasia", 36 to "História", 27 to "Terror", 10402 to "Música",
+        9648 to "Mistério", 10749 to "Romance", 878 to "Ficção científica",
+        53 to "Suspense", 10752 to "Guerra", 37 to "Faroeste",
+        10759 to "Ação e aventura", 10762 to "Infantil",
+        10765 to "Ficção científica e fantasia", 10768 to "Guerra e política"
+    )
+
     private val genreIds = mapOf(
         "acao" to 28, "aventura" to 12, "animacao" to 16, "comedia" to 35,
         "crime" to 80, "documentario" to 99, "drama" to 18, "familia" to 10751,
@@ -107,8 +117,8 @@ object CineVersoIntelligence {
         val savedIds = library.mapNotNull { media ->
             media.tmdbId?.let { "${it}:${media.mediaType}" }
         }.toSet()
-        return candidates.asSequence()
-            .filter { it.posterPath != null && "${it.id}:${it.type}" !in savedIds }
+        val scored = candidates.asSequence()
+            .filter { it.posterPath?.isNotBlank() == true && it.id > 0 && it.title.isNotBlank() && "${it.id}:${it.type}" !in savedIds }
             .filter { feedback["${it.type}:${it.id}"] != "KNOWN" && feedback["${it.type}:${it.id}"] != "DISLIKE" }
             .map { item ->
                 // TMDB movie and TV genre IDs belong to separate catalogs.
@@ -148,8 +158,8 @@ object CineVersoIntelligence {
                     if (userFeedback == "LIKE") add("Você demonstrou interesse em títulos semelhantes")
                     if (matchedGenres.isNotEmpty()) {
                         val best = matchedGenres.maxByOrNull { it.second }?.first
-                        val genreName = genreIds.entries.firstOrNull { it.value == best }?.key
-                        if (genreName != null) add("Combina com seu interesse em ${genreName.replaceFirstChar { it.uppercase() }}")
+                        val genreName = best?.let { genreLabels[it] }
+                        if (genreName != null) add("Combina com seu interesse em $genreName")
                     }
                     if (matchedTopics.isNotEmpty() && matchedGenres.isEmpty()) add("Temas próximos aos títulos que você curtiu")
                     if (decadeMatch > 0.0 && matchedGenres.isEmpty() && matchedTopics.isEmpty()) add("Década semelhante às suas escolhas")
@@ -163,7 +173,45 @@ object CineVersoIntelligence {
             }
             .sortedWith(compareByDescending<IntelligentRecommendation> { it.score }
                 .thenByDescending { it.item.popularity })
-            .take(limit.coerceIn(1, 50))
+            .distinctBy { recommendation ->
+                val item = recommendation.item
+                "${item.type}:${normalize(item.title)}:${item.year.take(4)}"
+            }
             .toList()
+
+        // Greedy diversity pass: keep strong matches, but avoid filling the screen
+        // with one genre or only one media format when alternatives are available.
+        val remaining = scored.toMutableList()
+        val selected = mutableListOf<IntelligentRecommendation>()
+        val genreCounts = mutableMapOf<Pair<String, Int>, Int>()
+        val typeCounts = mutableMapOf<String, Int>()
+        val target = limit.coerceIn(1, 50)
+        while (remaining.isNotEmpty() && selected.size < target) {
+            val eligible = remaining.filter { recommendation ->
+                val item = recommendation.item
+                val primaryGenre = item.genreIds.firstOrNull()
+                primaryGenre == null || (genreCounts[item.type to primaryGenre] ?: 0) < 3
+            }.ifEmpty { remaining }
+            val next = eligible.maxWithOrNull(
+                compareBy<IntelligentRecommendation> { recommendation ->
+                    val item = recommendation.item
+                    val primaryGenre = item.genreIds.firstOrNull()
+                    val genreCount = primaryGenre?.let { genreCounts[item.type to it] } ?: 0
+                    val typeCount = typeCounts[item.type] ?: 0
+                    val availableTypes = scored.map { it.item.type }.distinct().size
+                    val mediaBalanceBonus = if (availableTypes > 1 && typeCount < (selected.size + 1) / availableTypes) 4 else 0
+                    val genreNoveltyBonus = when (genreCount) { 0 -> 5; 1 -> 2; else -> 0 }
+                    recommendation.score + mediaBalanceBonus + genreNoveltyBonus
+                }.thenBy { it.item.popularity }
+            ) ?: break
+            selected.add(next)
+            remaining.remove(next)
+            next.item.genreIds.firstOrNull()?.let { id ->
+                val key = next.item.type to id
+                genreCounts[key] = (genreCounts[key] ?: 0) + 1
+            }
+            typeCounts[next.item.type] = (typeCounts[next.item.type] ?: 0) + 1
+        }
+        return selected
     }
 }
