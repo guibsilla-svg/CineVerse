@@ -597,10 +597,16 @@ class MainActivity : ComponentActivity() {
                         .put("voteCount", item.voteCount)
                         .put("popularity", item.popularity)
                         .put("genres", genres)
+                        .put("updatedAt", System.currentTimeMillis())
                     updatedMeta.add(snapshot.toString())
                 }
-                intelligenceFeedbackMeta = updatedMeta
-                prefs.edit().putStringSet("intelligence_feedback_meta", updatedMeta).apply()
+                // Keep local learning compact and deterministic on long-lived installations.
+                val boundedMeta = updatedMeta
+                    .sortedBy { raw -> runCatching { JSONObject(raw).optLong("updatedAt", 0L) }.getOrDefault(0L) }
+                    .takeLast(300)
+                    .toSet()
+                intelligenceFeedbackMeta = boundedMeta
+                prefs.edit().putStringSet("intelligence_feedback_meta", boundedMeta).apply()
             }
             val intelligenceFeedbackMap = remember(intelligenceFeedback) {
                 intelligenceFeedback.mapNotNull { entry ->
