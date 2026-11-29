@@ -94,9 +94,9 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 
 
 ### Etapa 9 — Robustez em catálogos restritos
-- A diversidade continua priorizando gêneros e formatos menos repetidos, mas deixa de bloquear resultados válidos quando o catálogo disponível não oferece alternativas suficientes.
-- Fallback gradual garante que a tela possa preencher a quantidade solicitada sem sacrificar a ordem determinística.
-- Teste de regressão cobre catálogos concentrados em um único gênero.
+- A diversidade prioriza gêneros e formatos menos repetidos e só relaxa o limite quando todo o catálogo candidato está concentrado em um único gênero.
+- Quando há gêneros alternativos, o teto de repetição é preservado mesmo que a lista final fique menor que o limite solicitado; isso evita anular a própria diversidade.
+- Testes de regressão cobrem tanto catálogos de gênero único quanto catálogos com alternativas.
 
 
 ### Etapa 10 — Controle do aprendizado local
