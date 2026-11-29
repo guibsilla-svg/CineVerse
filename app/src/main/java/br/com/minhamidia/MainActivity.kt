@@ -568,6 +568,7 @@ class MainActivity : ComponentActivity() {
             var intelligenceRefreshToken by remember { mutableIntStateOf(0) }
             var intelligenceFeedback by remember { mutableStateOf(prefs.getStringSet("intelligence_feedback", emptySet())?.toSet().orEmpty()) }
             var intelligenceFeedbackMeta by remember { mutableStateOf(prefs.getStringSet("intelligence_feedback_meta", emptySet())?.toSet().orEmpty()) }
+            var showIntelligenceResetDialog by remember { mutableStateOf(false) }
             val intelligenceFeedbackCandidates = remember(intelligenceFeedbackMeta) {
                 intelligenceFeedbackMeta.mapNotNull { raw ->
                     runCatching {
@@ -1579,9 +1580,41 @@ class MainActivity : ComponentActivity() {
                                     }
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Text("RECOMENDAÇÕES PARA VOCÊ", color = Purple, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { showIntelligenceResetDialog = true }) {
+                                            Text("Reiniciar", color = Muted, fontSize = 10.sp)
+                                        }
                                         TextButton(onClick = { intelligenceRefreshToken++ }, enabled = !intelligenceLoading) {
                                             Text(if (intelligenceLoading) "Atualizando..." else "Atualizar", color = Purple, fontSize = 10.sp)
                                         }
+                                    }
+                                    if (showIntelligenceResetDialog) {
+                                        AlertDialog(
+                                            onDismissRequest = { showIntelligenceResetDialog = false },
+                                            title = { Text("Reiniciar aprendizado?") },
+                                            text = {
+                                                Text("Isso apagará somente os sinais de Gostei, Não é para mim e Já conheço usados pelo Intelligence. Sua Minha Lista, avaliações, favoritos e progresso continuarão intactos.")
+                                            },
+                                            confirmButton = {
+                                                TextButton(onClick = {
+                                                    intelligenceFeedback = emptySet()
+                                                    intelligenceFeedbackMeta = emptySet()
+                                                    prefs.edit()
+                                                        .remove("intelligence_feedback")
+                                                        .remove("intelligence_feedback_meta")
+                                                        .apply()
+                                                    showIntelligenceResetDialog = false
+                                                    intelligenceRefreshToken++
+                                                }) { Text("Reiniciar", color = Purple) }
+                                            },
+                                            dismissButton = {
+                                                TextButton(onClick = { showIntelligenceResetDialog = false }) {
+                                                    Text("Cancelar", color = Muted)
+                                                }
+                                            },
+                                            containerColor = Panel,
+                                            titleContentColor = TextMain,
+                                            textContentColor = Muted
+                                        )
                                     }
                                     Row(
                                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
