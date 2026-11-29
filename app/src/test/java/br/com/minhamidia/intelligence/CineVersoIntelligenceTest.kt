@@ -587,6 +587,7 @@ class CineVersoIntelligenceTest {
 
         assertEquals(8, ranked.size)
         assertEquals(8, ranked.map { it.item.id }.distinct().size)
+        assertTrue(ranked.all { it.item.genreIds == listOf(18) })
     }
 
     @Test
