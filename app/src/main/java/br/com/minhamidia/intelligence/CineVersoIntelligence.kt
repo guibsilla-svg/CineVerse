@@ -16,7 +16,9 @@ data class CineTasteProfile(
     val watchedTitles: Int,
     val favoriteTitles: Int,
     val hasEnoughSignal: Boolean,
-    val genreWeightsByType: Map<String, Map<Int, Double>> = emptyMap()
+    val genreWeightsByType: Map<String, Map<Int, Double>> = emptyMap(),
+    val topicWeightsByType: Map<String, Map<String, Double>> = emptyMap(),
+    val decadeWeightsByType: Map<String, Map<String, Double>> = emptyMap()
 )
 
 data class IntelligentRecommendation(
@@ -79,6 +81,8 @@ object CineVersoIntelligence {
         val genreWeightsByType = mutableMapOf<String, MutableMap<Int, Double>>()
         val topicWeights = mutableMapOf<String, Double>()
         val decadeWeights = mutableMapOf<String, Double>()
+        val topicWeightsByType = mutableMapOf<String, MutableMap<String, Double>>()
+        val decadeWeightsByType = mutableMapOf<String, MutableMap<String, Double>>()
         signals.forEach { (item, strength, _) ->
             parseGenres(item.genres).forEach { id ->
                 genreWeights[id] = (genreWeights[id] ?: 0.0) + strength
@@ -87,10 +91,14 @@ object CineVersoIntelligence {
             }
             tokenize("${item.title} ${item.overview}").distinct().forEach { token ->
                 topicWeights[token] = (topicWeights[token] ?: 0.0) + strength
+                val typeTopics = topicWeightsByType.getOrPut(item.mediaType) { mutableMapOf() }
+                typeTopics[token] = (typeTopics[token] ?: 0.0) + strength
             }
             item.year.take(4).toIntOrNull()?.let { year ->
                 val decade = "${(year / 10) * 10}s"
                 decadeWeights[decade] = (decadeWeights[decade] ?: 0.0) + strength
+                val typeDecades = decadeWeightsByType.getOrPut(item.mediaType) { mutableMapOf() }
+                typeDecades[decade] = (typeDecades[decade] ?: 0.0) + strength
             }
         }
         val typeCounts = signals.groupingBy { it.first.mediaType }.eachCount()
@@ -104,7 +112,9 @@ object CineVersoIntelligence {
             watchedTitles = items.count { it.status == "WATCHED" },
             favoriteTitles = items.count { it.id.toString() in favoriteIds },
             hasEnoughSignal = signals.size >= 2 && (genreWeights.isNotEmpty() || topicWeights.isNotEmpty()),
-            genreWeightsByType = genreWeightsByType.mapValues { it.value.toMap() }
+            genreWeightsByType = genreWeightsByType.mapValues { it.value.toMap() },
+            topicWeightsByType = topicWeightsByType.mapValues { it.value.toMap() },
+            decadeWeightsByType = decadeWeightsByType.mapValues { it.value.toMap() }
         )
     }
 
@@ -127,8 +137,8 @@ object CineVersoIntelligence {
         val likedCandidates = feedbackPool.filter { feedback["${it.type}:${it.id}"] == "LIKE" }
         val dislikedCandidates = feedbackPool.filter { feedback["${it.type}:${it.id}"] == "DISLIKE" }
         val feedbackGenres = profile.genreWeightsByType.mapValues { it.value.toMutableMap() }.toMutableMap()
-        val feedbackTopics = profile.topicWeights.toMutableMap()
-        val feedbackDecades = profile.decadeWeights.toMutableMap()
+        val feedbackTopicsByType = profile.topicWeightsByType.mapValues { it.value.toMutableMap() }.toMutableMap()
+        val feedbackDecadesByType = profile.decadeWeightsByType.mapValues { it.value.toMutableMap() }.toMutableMap()
         val negativeGenres = mutableMapOf<String, MutableMap<Int, Double>>()
         val negativeTopics = mutableMapOf<String, MutableMap<String, Double>>()
         val negativeDecades = mutableMapOf<String, MutableMap<String, Double>>()
@@ -152,17 +162,23 @@ object CineVersoIntelligence {
             liked.genreIds.distinct().forEach { id ->
                 typeWeights[id] = (typeWeights[id] ?: 0.0) + 1.0
             }
+            val typeTopics = feedbackTopicsByType.getOrPut(liked.type) { mutableMapOf() }
             tokenize("${liked.title} ${liked.overview}").distinct().forEach { token ->
-                feedbackTopics[token] = (feedbackTopics[token] ?: 0.0) + 0.65
+                typeTopics[token] = (typeTopics[token] ?: 0.0) + 0.65
             }
             liked.year.take(4).toIntOrNull()?.let { year ->
                 val decade = "${(year / 10) * 10}s"
-                feedbackDecades[decade] = (feedbackDecades[decade] ?: 0.0) + 0.75
+                val typeDecades = feedbackDecadesByType.getOrPut(liked.type) { mutableMapOf() }
+                typeDecades[decade] = (typeDecades[decade] ?: 0.0) + 0.75
             }
         }
         val tasteProfile = profile.copy(
-            topicWeights = feedbackTopics,
-            decadeWeights = feedbackDecades,
+            topicWeights = feedbackTopicsByType.values.flatMap { it.entries }.groupBy { it.key }
+                .mapValues { (_, entries) -> entries.sumOf { it.value } },
+            decadeWeights = feedbackDecadesByType.values.flatMap { it.entries }.groupBy { it.key }
+                .mapValues { (_, entries) -> entries.sumOf { it.value } },
+            topicWeightsByType = feedbackTopicsByType.mapValues { it.value.toMap() },
+            decadeWeightsByType = feedbackDecadesByType.mapValues { it.value.toMap() },
             hasEnoughSignal = profile.hasEnoughSignal || likedCandidates.isNotEmpty(),
             genreWeightsByType = feedbackGenres.mapValues { it.value.toMap() }
         )
@@ -180,12 +196,16 @@ object CineVersoIntelligence {
                 val totalWeight = itemGenreWeights.values.sum().coerceAtLeast(1.0)
                 val genreAffinity = (matchedGenres.sumOf { it.second } / totalWeight).coerceIn(0.0, 1.0)
                 val candidateTokens = tokenize("${item.title} ${item.overview}").toSet()
-                val matchedTopics = tasteProfile.topicWeights.filterKeys { it in candidateTokens }
-                val topicWeight = tasteProfile.topicWeights.values.sum().coerceAtLeast(1.0)
+                val itemTopicWeights = tasteProfile.topicWeightsByType[item.type]
+                    ?: if (tasteProfile.topicWeightsByType.isEmpty()) tasteProfile.topicWeights else emptyMap()
+                val matchedTopics = itemTopicWeights.filterKeys { it in candidateTokens }
+                val topicWeight = itemTopicWeights.values.sum().coerceAtLeast(1.0)
                 val topicAffinity = (matchedTopics.values.sum() / topicWeight).coerceIn(0.0, 1.0)
                 val candidateDecade = item.year.toIntOrNull()?.let { "${(it / 10) * 10}s" }
-                val decadeMatch = candidateDecade?.let { tasteProfile.decadeWeights[it] } ?: 0.0
-                val decadeWeight = tasteProfile.decadeWeights.values.sum().coerceAtLeast(1.0)
+                val itemDecadeWeights = tasteProfile.decadeWeightsByType[item.type]
+                    ?: if (tasteProfile.decadeWeightsByType.isEmpty()) tasteProfile.decadeWeights else emptyMap()
+                val decadeMatch = candidateDecade?.let { itemDecadeWeights[it] } ?: 0.0
+                val decadeWeight = itemDecadeWeights.values.sum().coerceAtLeast(1.0)
                 val decadeAffinity = (decadeMatch / decadeWeight).coerceIn(0.0, 1.0)
                 val negativeGenreWeights = negativeGenres[item.type].orEmpty()
                 val negativeGenreTotal = negativeGenreWeights.values.sum().coerceAtLeast(1.0)
