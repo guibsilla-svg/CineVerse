@@ -40,7 +40,10 @@ Os títulos já existentes na coleção são removidos dos resultados. Cada reco
 ### Etapa 2 — Perfil cinematográfico
 - Preferência por décadas já incorporada ao motor local.
 - Preferências por gênero, década, idioma e país.
-- Atores e diretores recorrentes, obtidos sob demanda do TMDB.
+- Atores e diretores recorrentes, obtidos sob demanda do TMDB a partir de até seis títulos relevantes.
+- Idiomas originais e países de origem recorrentes, extraídos dos mesmos títulos.
+- Metadados de perfil armazenados em cache local nas preferências do app; não são enviados como histórico pessoal.
+- Descoberta usa filtros oficiais do TMDB para gênero, idioma, país, elenco e equipe, com fallback para tendências quando o cruzamento não retorna resultados.
 - Separar afinidade forte, afinidade emergente e descoberta.
 
 ### Etapa 3 — Aprendizado de feedback
