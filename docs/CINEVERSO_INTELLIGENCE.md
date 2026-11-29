@@ -38,6 +38,7 @@ Os títulos já existentes na coleção são removidos dos resultados. Cada reco
 - Sem alteração de banco.
 
 ### Etapa 2 — Perfil cinematográfico
+- Preferência por décadas já incorporada ao motor local.
 - Preferências por gênero, década, idioma e país.
 - Atores e diretores recorrentes, obtidos sob demanda do TMDB.
 - Separar afinidade forte, afinidade emergente e descoberta.
