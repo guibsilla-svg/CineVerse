@@ -1507,7 +1507,12 @@ class MainActivity : ComponentActivity() {
                                     when {
                                         intelligenceLoading && intelligenceItems.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Purple) }
                                         intelligenceItems.isEmpty() -> Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                            Text(intelligenceError.ifBlank { "Ainda não encontramos recomendações. Continue usando o CineVerso para formar seu perfil." }, color = Muted, fontSize = 12.sp)
+                                            Text(intelligenceError.ifBlank {
+                                                if (intelligenceProfile.hasEnoughSignal)
+                                                    "Seu perfil já tem sinais suficientes. Tente atualizar para buscar novas combinações no catálogo."
+                                                else
+                                                    "Adicione títulos à sua lista, marque favoritos e avalie o que assistiu para começar a formar seu perfil."
+                                            }, color = Muted, fontSize = 12.sp)
                                             Spacer(Modifier.height(12.dp))
                                             if (apiKey.isBlank()) {
                                                 OutlinedButton(onClick = { showKey = true }) { Text("Configurar TMDB") }
@@ -1561,21 +1566,21 @@ class MainActivity : ComponentActivity() {
                                                             TextButton(
                                                                 onClick = {
                                                                     val updated = intelligenceFeedback.filterNot { it.startsWith("$feedbackKey=") }.toMutableSet()
-                                                                    updated.add("$feedbackKey=DISLIKE")
+                                                                    if (currentFeedback != "DISLIKE") updated.add("$feedbackKey=DISLIKE")
                                                                     intelligenceFeedback = updated
                                                                     prefs.edit().putStringSet("intelligence_feedback", updated).apply()
                                                                 },
                                                                 contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
-                                                            ) { Text("Não é para mim", color = Muted, fontSize = 9.sp) }
+                                                            ) { Text(if (currentFeedback == "DISLIKE") "Não é para mim ✓" else "Não é para mim", color = if (currentFeedback == "DISLIKE") Purple else Muted, fontSize = 9.sp) }
                                                             TextButton(
                                                                 onClick = {
                                                                     val updated = intelligenceFeedback.filterNot { it.startsWith("$feedbackKey=") }.toMutableSet()
-                                                                    updated.add("$feedbackKey=KNOWN")
+                                                                    if (currentFeedback != "KNOWN") updated.add("$feedbackKey=KNOWN")
                                                                     intelligenceFeedback = updated
                                                                     prefs.edit().putStringSet("intelligence_feedback", updated).apply()
                                                                 },
                                                                 contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
-                                                            ) { Text("Já conheço", color = Muted, fontSize = 9.sp) }
+                                                            ) { Text(if (currentFeedback == "KNOWN") "Já conheço ✓" else "Já conheço", color = if (currentFeedback == "KNOWN") Purple else Muted, fontSize = 9.sp) }
                                                         }
                                                     }
                                                 }
