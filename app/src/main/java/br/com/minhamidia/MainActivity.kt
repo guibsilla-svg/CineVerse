@@ -81,6 +81,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -667,7 +668,10 @@ class MainActivity : ComponentActivity() {
                                                     .put("directors", JSONArray(value.directorIds))
                                                 prefs.edit().putString(cacheKey, json.toString()).apply()
                                                 value
-                                            }.getOrNull()
+                                            }.getOrElse { error ->
+                                                if (error is CancellationException) throw error
+                                                null
+                                            }
                                         }
                                     }
                                 }.awaitAll().filterNotNull()
@@ -702,7 +706,10 @@ class MainActivity : ComponentActivity() {
                             } else pools
                             candidates.distinctBy { "${it.type}:${it.id}" }
                         }.onSuccess { intelligenceCandidates = it }
-                            .onFailure { intelligenceError = it.message ?: "Não foi possível montar suas recomendações." }
+                            .onFailure { error ->
+                                if (error is CancellationException) throw error
+                                intelligenceError = error.message ?: "Não foi possível montar suas recomendações."
+                            }
                         intelligenceLoading = false
                     }
                 }
