@@ -308,6 +308,23 @@ class CineVersoIntelligenceTest {
         assertEquals(1, ranked.size)
     }
 
+    @Test
+    fun insufficientProfileDoesNotClaimPersonalizedAffinity() {
+        val onlyTitle = MediaItem(
+            id = 35, tmdbId = 1001, title = "Único título",
+            status = "WATCHED", genres = "18"
+        )
+        val profile = CineVersoIntelligence.buildProfile(listOf(onlyTitle), emptySet())
+        val result = CineVersoIntelligence.rank(
+            listOf(candidate(1002, "Descoberta", listOf(18))),
+            listOf(onlyTitle),
+            profile
+        ).single()
+
+        assertTrue(!result.personalized)
+        assertTrue(result.reasons.any { it.contains("descoberta") })
+    }
+
     private fun candidate(
         id: Int,
         title: String,
