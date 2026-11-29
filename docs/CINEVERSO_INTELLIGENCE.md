@@ -26,7 +26,7 @@ Personalizar a descoberta de filmes e séries com base no comportamento real reg
 7. Nota e popularidade do TMDB como critérios auxiliares de qualidade e descoberta.
 
 ## Pontuação inicial
-Com perfil suficiente: afinidade de gênero (55%), temas recorrentes (13%), qualidade ajustada pela quantidade de votos (24%), popularidade (8%) e pequeno ajuste de formato preferido. Quando os títulos antigos não possuem gêneros, os temas textuais assumem o peso principal. Sem sinais suficientes, a ordenação usa qualidade e popularidade, sem fingir conhecer o gosto do usuário.
+Com perfil suficiente: afinidade de gênero (45%), temas recorrentes (8%), década (15%), qualidade ajustada pela quantidade de votos (24%), popularidade (8%) e pequeno ajuste de formato preferido. Quando os títulos antigos não possuem gêneros, temas textuais e décadas assumem o peso principal. Sem sinais suficientes, a ordenação usa qualidade e popularidade, sem fingir conhecer o gosto do usuário.
 
 Os títulos já existentes na coleção são removidos dos resultados. Cada recomendação recebe até dois motivos legíveis.
 
