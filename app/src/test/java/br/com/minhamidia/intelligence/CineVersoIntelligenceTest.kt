@@ -436,6 +436,58 @@ class CineVersoIntelligenceTest {
         assertTrue(learned.score < baseline.score)
     }
 
+    @Test
+    fun movieTopicAffinityDoesNotLeakIntoTvRecommendations() {
+        val movieOne = MediaItem(
+            id = 44, tmdbId = 1101, title = "Aventura espacial",
+            status = "WATCHED", genres = "28", mediaType = "movie", year = "1984",
+            overview = "Exploração espacial com mistérios e jornadas"
+        )
+        val movieTwo = movieOne.copy(
+            id = 45, tmdbId = 1102, title = "Jornada espacial",
+            year = "1987"
+        )
+        val movieProfile = CineVersoIntelligence.buildProfile(listOf(movieOne, movieTwo), emptySet())
+        val emptyProfile = CineVersoIntelligence.buildProfile(emptyList(), emptySet())
+        val tvCandidate = candidate(1103, "Aventura espacial", listOf(10759), year = "2022")
+            .copy(type = "tv", overview = "Exploração espacial com mistérios e jornadas")
+
+        val withMovieTaste = CineVersoIntelligence.rank(
+            listOf(tvCandidate), emptyList(), movieProfile
+        ).single()
+        val withoutTaste = CineVersoIntelligence.rank(
+            listOf(tvCandidate), emptyList(), emptyProfile
+        ).single()
+
+        assertEquals(withoutTaste.score, withMovieTaste.score)
+        assertTrue(movieProfile.topicWeightsByType["movie"].orEmpty().isNotEmpty())
+        assertTrue(movieProfile.topicWeightsByType["tv"].orEmpty().isEmpty())
+    }
+
+    @Test
+    fun movieDecadeAffinityDoesNotLeakIntoTvRecommendations() {
+        val movieOne = MediaItem(
+            id = 46, tmdbId = 1104, title = "Drama clássico",
+            status = "WATCHED", genres = "18", mediaType = "movie", year = "1982"
+        )
+        val movieTwo = movieOne.copy(id = 47, tmdbId = 1105, title = "Outro drama clássico", year = "1988")
+        val movieProfile = CineVersoIntelligence.buildProfile(listOf(movieOne, movieTwo), emptySet())
+        val emptyProfile = CineVersoIntelligence.buildProfile(emptyList(), emptySet())
+        val tvCandidate = candidate(1106, "Drama contemporâneo", listOf(18), year = "2022")
+            .copy(type = "tv")
+
+        val withMovieTaste = CineVersoIntelligence.rank(
+            listOf(tvCandidate), emptyList(), movieProfile
+        ).single()
+        val withoutTaste = CineVersoIntelligence.rank(
+            listOf(tvCandidate), emptyList(), emptyProfile
+        ).single()
+
+        assertEquals(withoutTaste.score, withMovieTaste.score)
+        assertTrue(movieProfile.decadeWeightsByType["movie"].orEmpty().containsKey("1980s"))
+        assertTrue(movieProfile.decadeWeightsByType["tv"].orEmpty().isEmpty())
+    }
+
     private fun candidate(
         id: Int,
         title: String,
