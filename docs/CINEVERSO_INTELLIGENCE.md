@@ -107,3 +107,10 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 ### Etapa 11 — Usabilidade dos filtros
 - Adicionado comando Limpar filtros, exibido somente quando há filtros ativos, para restaurar Todos e desligar afinidade, nota 7+ e período 2020+ em um toque.
 - A ação é local e não dispara novas consultas ao TMDB.
+
+
+### Etapa 12 — Diversidade isolada por catálogo
+- A detecção de gêneros alternativos passa a ser independente para filmes e séries, respeitando os catálogos distintos do TMDB.
+- Um catálogo composto por um único gênero pode preencher seu limite sem ser restringido artificialmente por gêneros existentes apenas no outro tipo de mídia.
+- Catálogos que realmente possuem alternativas continuam respeitando o teto de repetição por gênero.
+- Teste de regressão cobre dois catálogos de gênero único coexistindo na mesma lista.
