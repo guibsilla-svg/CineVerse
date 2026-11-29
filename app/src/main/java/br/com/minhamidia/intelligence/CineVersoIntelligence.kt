@@ -46,7 +46,7 @@ object CineVersoIntelligence {
         .toSet()
 
     private fun tokenize(value: String): List<String> = normalize(value)
-        .split(Regex("[^\\\\p{L}\\\\p{N}]+"))
+        .split(Regex("[^\\p{L}\\p{N}]+"))
         .filter { it.length >= 4 && it !in stopWords }
 
     fun buildProfile(items: List<MediaItem>, favoriteIds: Set<String>): CineTasteProfile {
