@@ -126,19 +126,21 @@ object CineVersoIntelligence {
         val feedbackTopics = profile.topicWeights.toMutableMap()
         val feedbackDecades = profile.decadeWeights.toMutableMap()
         val negativeGenres = mutableMapOf<String, MutableMap<Int, Double>>()
-        val negativeTopics = mutableMapOf<String, Double>()
-        val negativeDecades = mutableMapOf<String, Double>()
+        val negativeTopics = mutableMapOf<String, MutableMap<String, Double>>()
+        val negativeDecades = mutableMapOf<String, MutableMap<String, Double>>()
         dislikedCandidates.forEach { disliked ->
             val typeWeights = negativeGenres.getOrPut(disliked.type) { mutableMapOf() }
             disliked.genreIds.distinct().forEach { id ->
                 typeWeights[id] = (typeWeights[id] ?: 0.0) + 1.0
             }
+            val typeTopics = negativeTopics.getOrPut(disliked.type) { mutableMapOf() }
             tokenize("${disliked.title} ${disliked.overview}").distinct().forEach { token ->
-                negativeTopics[token] = (negativeTopics[token] ?: 0.0) + 0.65
+                typeTopics[token] = (typeTopics[token] ?: 0.0) + 0.65
             }
             disliked.year.take(4).toIntOrNull()?.let { year ->
                 val decade = "${(year / 10) * 10}s"
-                negativeDecades[decade] = (negativeDecades[decade] ?: 0.0) + 0.75
+                val typeDecades = negativeDecades.getOrPut(disliked.type) { mutableMapOf() }
+                typeDecades[decade] = (typeDecades[decade] ?: 0.0) + 0.75
             }
         }
         likedCandidates.forEach { liked ->
@@ -184,10 +186,12 @@ object CineVersoIntelligence {
                 val negativeGenreWeights = negativeGenres[item.type].orEmpty()
                 val negativeGenreTotal = negativeGenreWeights.values.sum().coerceAtLeast(1.0)
                 val negativeGenreAffinity = (item.genreIds.distinct().sumOf { negativeGenreWeights[it] ?: 0.0 } / negativeGenreTotal).coerceIn(0.0, 1.0)
-                val negativeTopicTotal = negativeTopics.values.sum().coerceAtLeast(1.0)
-                val negativeTopicAffinity = (candidateTokens.sumOf { negativeTopics[it] ?: 0.0 } / negativeTopicTotal).coerceIn(0.0, 1.0)
-                val negativeDecade = candidateDecade?.let { negativeDecades[it] } ?: 0.0
-                val negativeDecadeTotal = negativeDecades.values.sum().coerceAtLeast(1.0)
+                val typeNegativeTopics = negativeTopics[item.type].orEmpty()
+                val negativeTopicTotal = typeNegativeTopics.values.sum().coerceAtLeast(1.0)
+                val negativeTopicAffinity = (candidateTokens.sumOf { typeNegativeTopics[it] ?: 0.0 } / negativeTopicTotal).coerceIn(0.0, 1.0)
+                val typeNegativeDecades = negativeDecades[item.type].orEmpty()
+                val negativeDecade = candidateDecade?.let { typeNegativeDecades[it] } ?: 0.0
+                val negativeDecadeTotal = typeNegativeDecades.values.sum().coerceAtLeast(1.0)
                 val negativeDecadeAffinity = (negativeDecade / negativeDecadeTotal).coerceIn(0.0, 1.0)
                 val voteConfidence = item.voteCount.toDouble() / (item.voteCount + 180.0)
                 val quality = ((item.tmdbVoteAverage / 10.0) * voteConfidence +
