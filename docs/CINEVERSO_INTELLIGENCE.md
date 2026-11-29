@@ -78,3 +78,8 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 - Não criar duplicatas na coleção.
 - Não enviar dados pessoais do histórico para a API.
 - Não realizar migração Room até existir um requisito de persistência novo e claro.
+
+### Etapa 6 — Robustez do ranking
+- Deduplicação preventiva por tipo de mídia + ID TMDB antes da pontuação, evitando cards repetidos quando a API retorna payloads duplicados com títulos/metadados alternativos.
+- Exclusão exata e reversível de candidatos marcados como Já conheço ou Não é para mim.
+- Cobertura automatizada para limite de resultados, faixa de pontuação, validação de título/pôster, exclusão de itens já salvos por tipo, feedback negativo/positivo e duplicatas de ID.
