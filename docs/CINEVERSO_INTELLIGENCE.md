@@ -49,7 +49,7 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 ### Etapa 3 — Aprendizado de feedback
 - Ações explícitas: gostei, não é para mim e já conheço.
 - Feedback persistido localmente em preferências do aplicativo, separado do banco da Minha Lista.
-- Gostei aumenta a pontuação daquele candidato; não é para mim e já conheço retiram aquele candidato da lista personalizada. As três escolhas podem ser desfeitas pelo próprio botão, sem alterar a Minha Lista.
+- Gostei aumenta a pontuação daquele candidato e acrescenta sinais locais de gênero, tema e década para encontrar títulos semelhantes; não é para mim e já conheço retiram aquele candidato da lista personalizada. As três escolhas podem ser desfeitas pelo próprio botão, sem alterar a Minha Lista.
 - Recalcular recomendações sem sobrescrever avaliações ou status da Minha Lista.
 
 ### Etapa 4 — Diversidade, robustez e descoberta contextual
