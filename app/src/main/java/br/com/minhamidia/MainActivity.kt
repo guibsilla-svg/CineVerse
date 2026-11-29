@@ -623,6 +623,7 @@ class MainActivity : ComponentActivity() {
                 if (page == "Intelligence") {
                     if (apiKey.isBlank()) {
                         intelligenceLoading = false
+                        intelligenceCandidates = emptyList()
                         intelligenceItems = emptyList()
                         intelligenceError = "Configure sua credencial TMDB em Mais > Config."
                     } else {
