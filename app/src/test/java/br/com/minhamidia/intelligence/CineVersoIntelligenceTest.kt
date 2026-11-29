@@ -70,6 +70,33 @@ class CineVersoIntelligenceTest {
         assertTrue(ranked.any { it.item.id == 301 })
     }
 
+    @Test
+    fun explicitNegativeAndKnownFeedbackHideRecommendation() {
+        val saved = MediaItem(id = 6, tmdbId = 600, title = "Drama visto", status = "WATCHED", genres = "18")
+        val profile = CineVersoIntelligence.buildProfile(listOf(saved, saved.copy(id = 7, tmdbId = 601)), emptySet())
+        val candidates = listOf(candidate(602, "Não gostei", listOf(18)), candidate(603, "Já conheço", listOf(18)))
+        val feedback = mapOf("movie:602" to "DISLIKE", "movie:603" to "KNOWN")
+
+        val ranked = CineVersoIntelligence.rank(candidates, listOf(saved), profile, feedback = feedback)
+
+        assertTrue(ranked.isEmpty())
+    }
+
+    @Test
+    fun positiveFeedbackImprovesRecommendationScore() {
+        val saved = MediaItem(id = 8, tmdbId = 800, title = "Drama visto", status = "WATCHED", genres = "18")
+        val library = listOf(saved, saved.copy(id = 9, tmdbId = 801))
+        val profile = CineVersoIntelligence.buildProfile(library, emptySet())
+        val candidate = candidate(802, "Novo drama", listOf(18))
+
+        val baseline = CineVersoIntelligence.rank(listOf(candidate), library, profile).single()
+        val liked = CineVersoIntelligence.rank(
+            listOf(candidate), library, profile, feedback = mapOf("movie:802" to "LIKE")
+        ).single()
+
+        assertTrue(liked.score > baseline.score)
+    }
+
     private fun candidate(
         id: Int,
         title: String,
