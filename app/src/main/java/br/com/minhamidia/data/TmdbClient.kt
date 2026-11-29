@@ -372,12 +372,19 @@ object TmdbClient {
             (0 until minOf(array.length(), 6)).mapNotNull { array.optJSONObject(it)?.optInt("id")?.takeIf { idValue -> idValue > 0 } }
         }.orEmpty()
         val crew = credits.optJSONArray("crew")
-        val directors = crew?.let { array ->
+        val crewCreators = crew?.let { array ->
             (0 until array.length()).mapNotNull { array.optJSONObject(it) }
                 .filter { it.optString("job") in setOf("Director", "Creator", "Executive Producer") }
                 .mapNotNull { it.optInt("id").takeIf { personId -> personId > 0 } }
-                .distinct().take(4)
         }.orEmpty()
+        // TMDB exposes TV creators in details.created_by; aggregate crew credits may omit them.
+        val seriesCreators = if (type == "tv") {
+            details.optJSONArray("created_by")?.let { array ->
+                (0 until array.length()).mapNotNull { array.optJSONObject(it)?.optInt("id") }
+                    .filter { it > 0 }
+            }.orEmpty()
+        } else emptyList()
+        val directors = (crewCreators + seriesCreators).distinct().take(4)
         return TmdbIntelligenceMetadata(details.optString("original_language"), countries, castIds, directors)
     }
 
@@ -397,7 +404,7 @@ object TmdbClient {
         )
         if (genreIds.isNotEmpty()) params["with_genres"] = genreIds.distinct().take(3).joinToString("|")
         if (languages.isNotEmpty()) params["with_original_language"] = languages.distinct().take(3).joinToString("|")
-        if (countries.isNotEmpty()) params[if (media == "tv") "with_origin_country" else "with_origin_country"] = countries.distinct().take(3).joinToString("|")
+        if (countries.isNotEmpty()) params["with_origin_country"] = countries.distinct().take(3).joinToString("|")
         if (castIds.isNotEmpty()) params["with_cast"] = castIds.distinct().take(5).joinToString("|")
         if (directorIds.isNotEmpty()) params["with_crew"] = directorIds.distinct().take(3).joinToString("|")
         return request("/discover/$media", credential, params)
