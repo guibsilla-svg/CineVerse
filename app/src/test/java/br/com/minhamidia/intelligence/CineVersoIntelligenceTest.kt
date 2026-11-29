@@ -565,6 +565,34 @@ class CineVersoIntelligenceTest {
         assertEquals(listOf("tv"), ranked.map { it.item.type })
     }
 
+    @Test
+    fun knownAndDislikedFeedbackRemoveOnlyTheirExactCandidate() {
+        val known = candidate(1230, "Título já conhecido", listOf(18))
+        val disliked = candidate(1231, "Título não desejado", listOf(28))
+        val alternative = candidate(1232, "Outra descoberta", listOf(12))
+        val profile = CineVersoIntelligence.buildProfile(emptyList(), emptySet())
+
+        val ranked = CineVersoIntelligence.rank(
+            listOf(known, disliked, alternative), emptyList(), profile,
+            feedback = mapOf("movie:1230" to "KNOWN", "movie:1231" to "DISLIKE")
+        )
+
+        assertEquals(listOf(1232), ranked.map { it.item.id })
+    }
+
+    @Test
+    fun duplicateCandidatesAreCollapsedByMediaTypeAndTmdbId() {
+        val first = candidate(1233, "Primeiro nome", listOf(18))
+        val duplicate = first.copy(title = "Nome alternativo")
+        val profile = CineVersoIntelligence.buildProfile(emptyList(), emptySet())
+
+        val ranked = CineVersoIntelligence.rank(
+            listOf(first, duplicate), emptyList(), profile
+        )
+
+        assertEquals(1, ranked.count { it.item.id == 1233 && it.item.type == "movie" })
+    }
+
     private fun candidate(
         id: Int,
         title: String,
