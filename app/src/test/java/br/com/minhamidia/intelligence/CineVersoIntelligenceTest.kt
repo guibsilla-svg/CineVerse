@@ -179,6 +179,48 @@ class CineVersoIntelligenceTest {
         assertEquals(3, ranked.size)
     }
 
+    @Test
+    fun movieAndTvGenreProfilesRemainSeparate() {
+        val movieOne = MediaItem(
+            id = 19, tmdbId = 950, title = "Ação no cinema",
+            status = "WATCHED", genres = "28", mediaType = "movie"
+        )
+        val movieTwo = movieOne.copy(id = 20, tmdbId = 951, title = "Outra ação", year = "2021")
+        val tvOne = MediaItem(
+            id = 21, tmdbId = 952, title = "Série de ação e aventura",
+            status = "WATCHED", genres = "10759", mediaType = "tv"
+        )
+        val tvTwo = tvOne.copy(id = 22, tmdbId = 953, title = "Outra série de aventura")
+        val profile = CineVersoIntelligence.buildProfile(
+            listOf(movieOne, movieTwo, tvOne, tvTwo), emptySet()
+        )
+
+        assertTrue((profile.genreWeightsByType["movie"]?.get(28) ?: 0.0) > 0.0)
+        assertTrue((profile.genreWeightsByType["tv"]?.get(10759) ?: 0.0) > 0.0)
+        assertEquals(null, profile.genreWeightsByType["movie"]?.get(10759))
+        assertEquals(null, profile.genreWeightsByType["tv"]?.get(28))
+    }
+
+    @Test
+    fun tvRecommendationsDoNotBorrowMovieGenreAffinity() {
+        val first = MediaItem(
+            id = 23, tmdbId = 960, title = "Ação favorita",
+            status = "WATCHED", genres = "28", mediaType = "movie"
+        )
+        val second = first.copy(id = 24, tmdbId = 961, title = "Outra ação favorita")
+        val library = listOf(first, second)
+        val profile = CineVersoIntelligence.buildProfile(library, emptySet())
+        val movieCandidate = candidate(962, "Novo filme de ação", listOf(28))
+        val tvCandidate = movieCandidate.copy(type = "tv")
+
+        val ranked = CineVersoIntelligence.rank(
+            listOf(movieCandidate, tvCandidate), library, profile
+        ).associateBy { it.item.type }
+
+        assertTrue(ranked.getValue("movie").score > ranked.getValue("tv").score)
+        assertTrue(ranked.getValue("tv").reasons.none { it.contains("interesse em Acao") })
+    }
+
     private fun candidate(
         id: Int,
         title: String,
