@@ -290,9 +290,10 @@ object CineVersoIntelligence {
                 genres.isEmpty() || !hasGenreAlternatives ||
                     genres.any { (genreCounts[item.type to it] ?: 0) < 3 }
             }
-            // Diversity is a preference, never a reason to hide valid discoveries.
-            // If the available catalog is too narrow, relax the cap and fill the requested page.
-            val eligible = diverseEligible.ifEmpty { remaining }
+            // Relax the cap only when the entire candidate pool has no genre alternatives.
+            // When alternatives exist, preserve the diversity ceiling even if that means a shorter list.
+            val eligible = if (hasGenreAlternatives) diverseEligible else remaining
+            if (eligible.isEmpty()) break
             val next = eligible.maxWithOrNull(
                 compareBy<IntelligentRecommendation> { recommendation ->
                     val item = recommendation.item
