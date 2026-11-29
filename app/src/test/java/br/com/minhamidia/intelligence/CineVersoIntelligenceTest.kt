@@ -522,6 +522,23 @@ class CineVersoIntelligenceTest {
     }
 
     @Test
+    fun rankingIsStableWhenCandidateInputOrderChanges() {
+        val first = candidate(1341, "Zeta aventura", listOf(12)).copy(popularity = 15.0)
+        val second = candidate(1342, "Alpha aventura", listOf(12)).copy(popularity = 15.0)
+        val third = candidate(1343, "Beta mistério", listOf(9648)).copy(popularity = 15.0)
+        val profile = CineVersoIntelligence.buildProfile(emptyList(), emptySet())
+
+        val forward = CineVersoIntelligence.rank(
+            listOf(first, second, third), emptyList(), profile, limit = 3
+        ).map { it.item.id }
+        val reversed = CineVersoIntelligence.rank(
+            listOf(third, second, first), emptyList(), profile, limit = 3
+        ).map { it.item.id }
+
+        assertEquals(forward, reversed)
+    }
+
+    @Test
     fun diversityAccountsForAllGenresInsteadOfOnlyTheFirstGenre() {
         val repeated = (1..5).map { id ->
             candidate(1300 + id, "Ação e drama $id", listOf(28, 18))
