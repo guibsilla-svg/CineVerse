@@ -626,7 +626,14 @@ class MainActivity : ComponentActivity() {
                         intelligenceLoading = true
                         intelligenceError = ""
                         val profile = CineVersoIntelligence.buildProfile(all, favorites)
-                        val topGenres = profile.genreWeights.entries.sortedByDescending { it.value }.take(3).map { it.key }
+                        // Movie and TV genre catalogs use different TMDB IDs for several categories.
+                        // Keep their filters separate to avoid cross-contaminating discovery.
+                        val topMovieGenres = CineVersoIntelligence.buildProfile(
+                            all.filter { it.mediaType == "movie" }, favorites
+                        ).genreWeights.entries.sortedByDescending { it.value }.take(3).map { it.key }
+                        val topTvGenres = CineVersoIntelligence.buildProfile(
+                            all.filter { it.mediaType == "tv" }, favorites
+                        ).genreWeights.entries.sortedByDescending { it.value }.take(3).map { it.key }
                         runCatching {
                             val tasteSources = all.asSequence()
                                 .filter { it.tmdbId != null && (it.status == "WATCHED" || it.personalRating >= 7 || it.rating >= 4 || it.id.toString() in favorites) }
@@ -674,8 +681,8 @@ class MainActivity : ComponentActivity() {
                                 types.map { type ->
                                     async {
                                         TmdbClient.discoverIntelligence(
-                                            type, topGenres, languages, countries,
-                                            castIds, directorIds, apiKey
+                                            type, if (type == "tv") topTvGenres else topMovieGenres,
+                                            languages, countries, castIds, directorIds, apiKey
                                         )
                                     }
                                 }.awaitAll().flatten()
