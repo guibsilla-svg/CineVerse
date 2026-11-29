@@ -9,6 +9,7 @@ import kotlin.math.ln
 /** Local, deterministic recommendation intelligence. The profile is derived from Room data and is never uploaded. */
 data class CineTasteProfile(
     val genreWeights: Map<Int, Double>,
+    val topicWeights: Map<String, Double>,
     val preferredMediaType: String?,
     val ratedTitles: Int,
     val watchedTitles: Int,
@@ -37,10 +38,16 @@ object CineVersoIntelligence {
         Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "").trim()
 
+    private val stopWords = setOf("para", "como", "mais", "muito", "sobre", "quando", "onde", "depois", "antes", "entre", "essa", "esse", "pela", "pelo", "suas", "seus", "the", "with", "from", "that", "this", "into", "their", "they", "have", "will", "what", "when", "which", "while", "where", "after", "before", "about", "over", "under", "into", "through", "film", "movie", "series")
+
     private fun parseGenres(value: String): Set<Int> = value
         .split(Regex("[,;|/]"))
-        .mapNotNull { genreIds[normalize(it)] }
+        .mapNotNull { token -> token.trim().toIntOrNull()?.takeIf { it > 0 } ?: genreIds[normalize(token)] }
         .toSet()
+
+    private fun tokenize(value: String): List<String> = normalize(value)
+        .split(Regex("[^\\\\p{L}\\\\p{N}]+"))
+        .filter { it.length >= 4 && it !in stopWords }
 
     fun buildProfile(items: List<MediaItem>, favoriteIds: Set<String>): CineTasteProfile {
         val signals = items.mapNotNull { item ->
@@ -56,20 +63,25 @@ object CineVersoIntelligence {
             Triple(item, strength, isFavorite)
         }
         val genreWeights = mutableMapOf<Int, Double>()
+        val topicWeights = mutableMapOf<String, Double>()
         signals.forEach { (item, strength, _) ->
             parseGenres(item.genres).forEach { id ->
                 genreWeights[id] = (genreWeights[id] ?: 0.0) + strength
+            }
+            tokenize("${item.title} ${item.overview}").distinct().forEach { token ->
+                topicWeights[token] = (topicWeights[token] ?: 0.0) + strength
             }
         }
         val typeCounts = signals.groupingBy { it.first.mediaType }.eachCount()
         val preferredType = typeCounts.maxByOrNull { it.value }?.takeIf { it.value >= 2 }?.key
         return CineTasteProfile(
             genreWeights = genreWeights,
+            topicWeights = topicWeights,
             preferredMediaType = preferredType,
             ratedTitles = signals.count { it.first.personalRating > 0 || it.first.rating > 0 },
             watchedTitles = items.count { it.status == "WATCHED" },
             favoriteTitles = items.count { it.id.toString() in favoriteIds },
-            hasEnoughSignal = signals.size >= 2 && genreWeights.isNotEmpty()
+            hasEnoughSignal = signals.size >= 2 && (genreWeights.isNotEmpty() || topicWeights.isNotEmpty())
         )
     }
 
@@ -90,13 +102,20 @@ object CineVersoIntelligence {
                 }
                 val totalWeight = profile.genreWeights.values.sum().coerceAtLeast(1.0)
                 val genreAffinity = (matchedGenres.sumOf { it.second } / totalWeight).coerceIn(0.0, 1.0)
+                val candidateTokens = tokenize("${item.title} ${item.overview}").toSet()
+                val matchedTopics = profile.topicWeights.filterKeys { it in candidateTokens }
+                val topicWeight = profile.topicWeights.values.sum().coerceAtLeast(1.0)
+                val topicAffinity = (matchedTopics.values.sum() / topicWeight).coerceIn(0.0, 1.0)
                 val voteConfidence = item.voteCount.toDouble() / (item.voteCount + 180.0)
                 val quality = ((item.tmdbVoteAverage / 10.0) * voteConfidence +
                     0.65 * (1.0 - voteConfidence)).coerceIn(0.0, 1.0)
                 val popularity = (ln(item.popularity.coerceAtLeast(0.0) + 1.0) / ln(101.0)).coerceIn(0.0, 1.0)
                 val typeBonus = if (profile.preferredMediaType == item.type) 0.06 else 0.0
-                val score = if (profile.hasEnoughSignal) {
-                    (genreAffinity * 68.0 + quality * 24.0 + popularity * 8.0 + typeBonus * 100.0)
+                val score = if (profile.hasEnoughSignal && profile.genreWeights.isNotEmpty()) {
+                    (genreAffinity * 55.0 + topicAffinity * 13.0 + quality * 24.0 + popularity * 8.0 + typeBonus * 100.0)
+                        .toInt().coerceIn(0, 100)
+                } else if (profile.hasEnoughSignal) {
+                    (topicAffinity * 68.0 + quality * 24.0 + popularity * 8.0 + typeBonus * 100.0)
                         .toInt().coerceIn(0, 100)
                 } else {
                     (quality * 70.0 + popularity * 30.0).toInt().coerceIn(0, 100)
@@ -107,6 +126,7 @@ object CineVersoIntelligence {
                         val genreName = genreIds.entries.firstOrNull { it.value == best }?.key
                         if (genreName != null) add("Combina com seu interesse em ${genreName.replaceFirstChar { it.uppercase() }}")
                     }
+                    if (matchedTopics.isNotEmpty() && matchedGenres.isEmpty()) add("Temas próximos aos títulos que você curtiu")
                     if (profile.preferredMediaType == item.type) add(
                         if (item.type == "tv") "Você costuma acompanhar séries" else "Você costuma escolher filmes"
                     )
