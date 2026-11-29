@@ -541,7 +541,7 @@ class MainActivity : ComponentActivity() {
                 .distinct()
                 .sorted()
                 .joinToString(",")
-            val tasteProfileKey = all.joinToString("|") { "${it.id}:${it.mediaType}:${it.status}:${it.genres}:${it.rating}:${it.personalRating}" }
+            val tasteProfileKey = all.joinToString("|") { "${it.id}:${it.tmdbId}:${it.mediaType}:${it.status}:${it.title}:${it.overview}:${it.year}:${it.genres}:${it.rating}:${it.personalRating}" }
             var intelligenceItems by remember { mutableStateOf(emptyList<br.com.minhamidia.intelligence.IntelligentRecommendation>()) }
             var intelligenceCandidates by remember { mutableStateOf(emptyList<TmdbResult>()) }
             var intelligenceLoading by remember { mutableStateOf(false) }
@@ -630,7 +630,6 @@ class MainActivity : ComponentActivity() {
                     } else {
                         intelligenceLoading = true
                         intelligenceError = ""
-                        val profile = CineVersoIntelligence.buildProfile(all, favorites)
                         // Movie and TV genre catalogs use different TMDB IDs for several categories.
                         // Keep their filters separate to avoid cross-contaminating discovery.
                         val topMovieGenres = CineVersoIntelligence.buildProfile(
