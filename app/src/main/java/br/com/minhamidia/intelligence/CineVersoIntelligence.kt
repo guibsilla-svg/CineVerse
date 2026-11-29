@@ -1,0 +1,123 @@
+package br.com.minhamidia.intelligence
+
+import br.com.minhamidia.data.MediaItem
+import br.com.minhamidia.data.TmdbResult
+import java.text.Normalizer
+import java.util.Locale
+import kotlin.math.ln
+
+/** Local, deterministic recommendation intelligence. The profile is derived from Room data and is never uploaded. */
+data class CineTasteProfile(
+    val genreWeights: Map<Int, Double>,
+    val preferredMediaType: String?,
+    val ratedTitles: Int,
+    val watchedTitles: Int,
+    val favoriteTitles: Int,
+    val hasEnoughSignal: Boolean
+)
+
+data class IntelligentRecommendation(
+    val item: TmdbResult,
+    val score: Int,
+    val reasons: List<String>
+)
+
+object CineVersoIntelligence {
+    private val genreIds = mapOf(
+        "acao" to 28, "aventura" to 12, "animacao" to 16, "comedia" to 35,
+        "crime" to 80, "documentario" to 99, "drama" to 18, "familia" to 10751,
+        "fantasia" to 14, "historia" to 36, "terror" to 27, "musica" to 10402,
+        "misterio" to 9648, "romance" to 10749, "ficcao cientifica" to 878,
+        "suspense" to 53, "guerra" to 10752, "faroeste" to 37,
+        "acao e aventura" to 10759, "infantil" to 10762,
+        "ficcao cientifica e fantasia" to 10765, "guerra e politica" to 10768
+    )
+
+    private fun normalize(value: String): String =
+        Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "").trim()
+
+    private fun parseGenres(value: String): Set<Int> = value
+        .split(Regex("[,;|/]"))
+        .mapNotNull { genreIds[normalize(it)] }
+        .toSet()
+
+    fun buildProfile(items: List<MediaItem>, favoriteIds: Set<String>): CineTasteProfile {
+        val signals = items.mapNotNull { item ->
+            val isFavorite = item.id.toString() in favoriteIds
+            val personalScore = when {
+                item.personalRating > 0 -> item.personalRating.coerceIn(1, 10) / 10.0
+                item.rating > 0 -> item.rating.coerceIn(1, 5) / 5.0
+                item.status == "WATCHED" -> 0.68
+                isFavorite -> 0.72
+                else -> return@mapNotNull null
+            }
+            val strength = (0.35 + personalScore * 0.65) * if (isFavorite) 1.25 else 1.0
+            Triple(item, strength, isFavorite)
+        }
+        val genreWeights = mutableMapOf<Int, Double>()
+        signals.forEach { (item, strength, _) ->
+            parseGenres(item.genres).forEach { id ->
+                genreWeights[id] = (genreWeights[id] ?: 0.0) + strength
+            }
+        }
+        val typeCounts = signals.groupingBy { it.first.mediaType }.eachCount()
+        val preferredType = typeCounts.maxByOrNull { it.value }?.takeIf { it.value >= 2 }?.key
+        return CineTasteProfile(
+            genreWeights = genreWeights,
+            preferredMediaType = preferredType,
+            ratedTitles = signals.count { it.first.personalRating > 0 || it.first.rating > 0 },
+            watchedTitles = items.count { it.status == "WATCHED" },
+            favoriteTitles = items.count { it.id.toString() in favoriteIds },
+            hasEnoughSignal = signals.size >= 2 && genreWeights.isNotEmpty()
+        )
+    }
+
+    fun rank(
+        candidates: List<TmdbResult>,
+        library: List<MediaItem>,
+        profile: CineTasteProfile,
+        limit: Int = 20
+    ): List<IntelligentRecommendation> {
+        val savedIds = library.mapNotNull { media ->
+            media.tmdbId?.let { "${it}:${media.mediaType}" }
+        }.toSet()
+        return candidates.asSequence()
+            .filter { it.posterPath != null && "${it.id}:${it.type}" !in savedIds }
+            .map { item ->
+                val matchedGenres = item.genreIds.mapNotNull { id ->
+                    profile.genreWeights[id]?.let { id to it }
+                }
+                val totalWeight = profile.genreWeights.values.sum().coerceAtLeast(1.0)
+                val genreAffinity = (matchedGenres.sumOf { it.second } / totalWeight).coerceIn(0.0, 1.0)
+                val voteConfidence = item.voteCount.toDouble() / (item.voteCount + 180.0)
+                val quality = ((item.tmdbVoteAverage / 10.0) * voteConfidence +
+                    0.65 * (1.0 - voteConfidence)).coerceIn(0.0, 1.0)
+                val popularity = (ln(item.popularity.coerceAtLeast(0.0) + 1.0) / ln(101.0)).coerceIn(0.0, 1.0)
+                val typeBonus = if (profile.preferredMediaType == item.type) 0.06 else 0.0
+                val score = if (profile.hasEnoughSignal) {
+                    (genreAffinity * 68.0 + quality * 24.0 + popularity * 8.0 + typeBonus * 100.0)
+                        .toInt().coerceIn(0, 100)
+                } else {
+                    (quality * 70.0 + popularity * 30.0).toInt().coerceIn(0, 100)
+                }
+                val reasons = buildList {
+                    if (matchedGenres.isNotEmpty()) {
+                        val best = matchedGenres.maxByOrNull { it.second }?.first
+                        val genreName = genreIds.entries.firstOrNull { it.value == best }?.key
+                        if (genreName != null) add("Combina com seu interesse em ${genreName.replaceFirstChar { it.uppercase() }}")
+                    }
+                    if (profile.preferredMediaType == item.type) add(
+                        if (item.type == "tv") "Você costuma acompanhar séries" else "Você costuma escolher filmes"
+                    )
+                    if (item.tmdbVoteAverage >= 7.0 && item.voteCount >= 100) add("Boa avaliação no TMDB")
+                    if (isEmpty()) add("Uma descoberta para ampliar seu repertório")
+                }.take(2)
+                IntelligentRecommendation(item, score, reasons)
+            }
+            .sortedWith(compareByDescending<IntelligentRecommendation> { it.score }
+                .thenByDescending { it.item.popularity })
+            .take(limit.coerceIn(1, 50))
+            .toList()
+    }
+}
