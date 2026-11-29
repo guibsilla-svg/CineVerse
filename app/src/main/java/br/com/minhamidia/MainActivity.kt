@@ -543,6 +543,13 @@ class MainActivity : ComponentActivity() {
             var intelligenceItems by remember { mutableStateOf(emptyList<br.com.minhamidia.intelligence.IntelligentRecommendation>()) }
             var intelligenceLoading by remember { mutableStateOf(false) }
             var intelligenceError by remember { mutableStateOf("") }
+            var intelligenceFeedback by remember { mutableStateOf(prefs.getStringSet("intelligence_feedback", emptySet())?.toSet().orEmpty()) }
+            val intelligenceFeedbackMap = remember(intelligenceFeedback) {
+                intelligenceFeedback.mapNotNull { entry ->
+                    val parts = entry.split("=")
+                    if (parts.size == 2) parts[0] to parts[1] else null
+                }.toMap()
+            }
             val intelligenceProfile = remember(all, favorites) { CineVersoIntelligence.buildProfile(all, favorites) }
             LaunchedEffect(detailItem?.id, detailItem?.type, selectedPersonalRating) {
                 personalRatingInput = selectedPersonalRating
@@ -609,7 +616,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(page, apiKey, tasteProfileKey, favorites) {
+            LaunchedEffect(page, apiKey, tasteProfileKey, favorites, intelligenceFeedback) {
                 if (page == "Intelligence") {
                     if (apiKey.isBlank()) {
                         intelligenceItems = emptyList()
@@ -634,7 +641,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }.awaitAll().flatten()
                             }
-                            CineVersoIntelligence.rank(pools.distinctBy { "${it.type}:${it.id}" }, all, profile, 40)
+                            CineVersoIntelligence.rank(pools.distinctBy { "${it.type}:${it.id}" }, all, profile, 40, intelligenceFeedbackMap)
                         }.onSuccess { intelligenceItems = it }
                             .onFailure { intelligenceError = it.message ?: "Não foi possível montar suas recomendações." }
                         intelligenceLoading = false
@@ -1448,6 +1455,37 @@ class MainActivity : ComponentActivity() {
                                                             Text("• $reason", color = Muted, fontSize = 10.sp, maxLines = 2)
                                                         }
                                                         Text(tmdbRatingLabel(recommendation.item.tmdbVoteAverage), color = Color(0xFFFFD166), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                        val feedbackKey = "${recommendation.item.type}:${recommendation.item.id}"
+                                                        val currentFeedback = intelligenceFeedbackMap[feedbackKey]
+                                                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                            TextButton(
+                                                                onClick = {
+                                                                    val updated = intelligenceFeedback.filterNot { it.startsWith("$feedbackKey=") }.toMutableSet()
+                                                                    if (currentFeedback != "LIKE") updated.add("$feedbackKey=LIKE")
+                                                                    intelligenceFeedback = updated
+                                                                    prefs.edit().putStringSet("intelligence_feedback", updated).apply()
+                                                                },
+                                                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                                                            ) { Text(if (currentFeedback == "LIKE") "Gostei ✓" else "Gostei", color = if (currentFeedback == "LIKE") Purple else Muted, fontSize = 9.sp) }
+                                                            TextButton(
+                                                                onClick = {
+                                                                    val updated = intelligenceFeedback.filterNot { it.startsWith("$feedbackKey=") }.toMutableSet()
+                                                                    updated.add("$feedbackKey=DISLIKE")
+                                                                    intelligenceFeedback = updated
+                                                                    prefs.edit().putStringSet("intelligence_feedback", updated).apply()
+                                                                },
+                                                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                                                            ) { Text("Não é para mim", color = Muted, fontSize = 9.sp) }
+                                                            TextButton(
+                                                                onClick = {
+                                                                    val updated = intelligenceFeedback.filterNot { it.startsWith("$feedbackKey=") }.toMutableSet()
+                                                                    updated.add("$feedbackKey=KNOWN")
+                                                                    intelligenceFeedback = updated
+                                                                    prefs.edit().putStringSet("intelligence_feedback", updated).apply()
+                                                                },
+                                                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                                                            ) { Text("Já conheço", color = Muted, fontSize = 9.sp) }
+                                                        }
                                                     }
                                                 }
                                             }
