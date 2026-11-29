@@ -349,6 +349,51 @@ class CineVersoIntelligenceTest {
         assertTrue(learned.getValue(1006).reasons.any { it.contains("interesse em") })
     }
 
+    @Test
+    fun negativeFeedbackReducesAffinityForSimilarCandidates() {
+        val watched = MediaItem(
+            id = 38, tmdbId = 1008, title = "Drama visto",
+            status = "WATCHED", genres = "18"
+        )
+        val library = listOf(watched, watched.copy(id = 39, tmdbId = 1009))
+        val profile = CineVersoIntelligence.buildProfile(library, emptySet())
+        val disliked = candidate(1010, "Drama que não gostei", listOf(18), year = "2020")
+        val similar = candidate(1011, "Outro drama parecido", listOf(18), year = "2021")
+        val unrelated = candidate(1012, "Comédia diferente", listOf(35), year = "2021")
+
+        val baseline = CineVersoIntelligence.rank(
+            listOf(similar, unrelated), library, profile
+        ).associateBy { it.item.id }
+        val learned = CineVersoIntelligence.rank(
+            listOf(disliked, similar, unrelated), library, profile,
+            feedback = mapOf("movie:1010" to "DISLIKE")
+        ).associateBy { it.item.id }
+
+        assertTrue(learned.getValue(1011).score < baseline.getValue(1011).score)
+        assertTrue(learned.getValue(1011).reasons.any { it.contains("evitar características") })
+    }
+
+    @Test
+    fun negativeGenreLearningDoesNotLeakAcrossMovieAndTvCatalogs() {
+        val movieOne = MediaItem(
+            id = 40, tmdbId = 1013, title = "Ação favorita",
+            status = "WATCHED", genres = "28", mediaType = "movie"
+        )
+        val movieTwo = movieOne.copy(id = 41, tmdbId = 1014)
+        val library = listOf(movieOne, movieTwo)
+        val profile = CineVersoIntelligence.buildProfile(library, emptySet())
+        val dislikedMovie = candidate(1015, "Ação rejeitada", listOf(28))
+        val tvCandidate = dislikedMovie.copy(id = 1016, type = "tv")
+
+        val baseline = CineVersoIntelligence.rank(listOf(tvCandidate), library, profile).single()
+        val learned = CineVersoIntelligence.rank(
+            listOf(dislikedMovie, tvCandidate), library, profile,
+            feedback = mapOf("movie:1015" to "DISLIKE")
+        ).single()
+
+        assertEquals(baseline.score, learned.score)
+    }
+
     private fun candidate(
         id: Int,
         title: String,
