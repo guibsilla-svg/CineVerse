@@ -63,6 +63,7 @@ import br.com.minhamidia.data.MediaItem
 import br.com.minhamidia.data.TmdbClient
 import br.com.minhamidia.data.TmdbFranchise
 import br.com.minhamidia.data.TmdbResult
+import br.com.minhamidia.intelligence.CineVersoIntelligence
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -538,8 +539,11 @@ class MainActivity : ComponentActivity() {
                 .distinct()
                 .sorted()
                 .joinToString(",")
-            val tasteProfileKey = all.filter { it.rating >= 4 || favorites.contains(it.id.toString()) }
-                .joinToString("|") { "${it.id}:${it.mediaType}:${it.title}:${it.overview}:${it.genres}:${it.rating}" }
+            val tasteProfileKey = all.joinToString("|") { "${it.id}:${it.mediaType}:${it.status}:${it.genres}:${it.rating}:${it.personalRating}" }
+            var intelligenceItems by remember { mutableStateOf(emptyList<br.com.minhamidia.intelligence.IntelligentRecommendation>()) }
+            var intelligenceLoading by remember { mutableStateOf(false) }
+            var intelligenceError by remember { mutableStateOf("") }
+            val intelligenceProfile = remember(all, favorites) { CineVersoIntelligence.buildProfile(all, favorites) }
             LaunchedEffect(detailItem?.id, detailItem?.type, selectedPersonalRating) {
                 personalRatingInput = selectedPersonalRating
             }
@@ -605,6 +609,38 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            LaunchedEffect(page, apiKey, tasteProfileKey, favorites) {
+                if (page == "Intelligence") {
+                    if (apiKey.isBlank()) {
+                        intelligenceItems = emptyList()
+                        intelligenceError = "Configure sua credencial TMDB em Mais > Config."
+                    } else {
+                        intelligenceLoading = true
+                        intelligenceError = ""
+                        val profile = CineVersoIntelligence.buildProfile(all, favorites)
+                        val topGenres = profile.genreWeights.entries.sortedByDescending { it.value }.take(2).map { it.key }
+                        runCatching {
+                            val types = listOf("movie", "tv")
+                            val pools = coroutineScope {
+                                types.map { type ->
+                                    async {
+                                        if (topGenres.isEmpty()) {
+                                            if (type == "movie") TmdbClient.trendingMovies(apiKey) else TmdbClient.trendingShows(apiKey)
+                                        } else {
+                                            topGenres.map { genreId ->
+                                                async { TmdbClient.catalog(type, "trending", 1, genreId, apiKey) }
+                                            }.awaitAll().flatten()
+                                        }
+                                    }
+                                }.awaitAll().flatten()
+                            }
+                            CineVersoIntelligence.rank(pools.distinctBy { "${it.type}:${it.id}" }, all, profile, 40)
+                        }.onSuccess { intelligenceItems = it }
+                            .onFailure { intelligenceError = it.message ?: "Não foi possível montar suas recomendações." }
+                        intelligenceLoading = false
+                    }
+                }
+            }
             LaunchedEffect(apiKey, tasteProfileKey, favorites, homeOrder) {
                 if (apiKey.isNotBlank()) {
                     recommendationsLoading = true
@@ -816,6 +852,7 @@ class MainActivity : ComponentActivity() {
                                     "Buscar" -> "BUSCAR"
                                     "Minha lista" -> "MINHA LISTA"
                                     "Detalhes" -> "DETALHES"
+                                    "Intelligence" -> "INTELLIGENCE"
                                     "Estatísticas" -> "ESTATÍSTICAS"
                                     "Calendário" -> "CALENDÁRIO"
                                     "Franquias" -> "FRANQUIAS"
@@ -1350,6 +1387,67 @@ class MainActivity : ComponentActivity() {
                                                                 }
                                                             }
                                                         }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            "Intelligence" -> {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("CINEVERSO INTELLIGENCE", color = Purple, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, letterSpacing = 1.2.sp)
+                                    Text("Seu gosto. Seu próximo filme.", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 21.sp)
+                                    Text(
+                                        if (intelligenceProfile.hasEnoughSignal)
+                                            "Analisamos sua coleção, suas avaliações e seus favoritos para encontrar títulos com mais afinidade."
+                                        else
+                                            "Adicione títulos à sua lista, marque favoritos e avalie o que assistiu. O Intelligence ficará mais preciso conforme conhecer suas preferências.",
+                                        color = Muted, fontSize = 12.sp
+                                    )
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        listOf(
+                                            "ASSISTIDOS" to intelligenceProfile.watchedTitles.toString(),
+                                            "AVALIADOS" to intelligenceProfile.ratedTitles.toString(),
+                                            "FAVORITOS" to intelligenceProfile.favoriteTitles.toString()
+                                        ).forEach { (label, value) ->
+                                            Column(Modifier.weight(1f).background(Panel, RoundedCornerShape(12.dp)).padding(10.dp)) {
+                                                Text(value, color = Purple, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                                Text(label, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                    Text("RECOMENDAÇÕES PARA VOCÊ", color = Purple, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
+                                    when {
+                                        intelligenceLoading && intelligenceItems.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Purple) }
+                                        intelligenceItems.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                            Text(intelligenceError.ifBlank { "Ainda não encontramos recomendações. Continue usando o CineVerso para formar seu perfil." }, color = Muted, fontSize = 12.sp)
+                                        }
+                                        else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                                            items(intelligenceItems, key = { "${it.item.type}-${it.item.id}" }) { recommendation ->
+                                                Row(
+                                                    Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp))
+                                                        .clickable {
+                                                            detailItem = recommendation.item
+                                                            navigateTo("Detalhes")
+                                                        }.padding(10.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    AsyncImage(
+                                                        model = recommendation.item.posterPath?.let { "https://image.tmdb.org/t/p/w185$it" },
+                                                        contentDescription = recommendation.item.title,
+                                                        modifier = Modifier.width(72.dp).height(108.dp).background(Night, RoundedCornerShape(8.dp)),
+                                                        contentScale = ContentScale.Crop
+                                                    )
+                                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                        Text(recommendation.item.title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2)
+                                                        Text("${if (recommendation.item.type == "tv") "Série" else "Filme"} • ${recommendation.item.year}", color = Muted, fontSize = 10.sp)
+                                                        Text("AFINIDADE • ${recommendation.score}%", color = Purple, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
+                                                        recommendation.reasons.forEach { reason ->
+                                                            Text("• $reason", color = Muted, fontSize = 10.sp, maxLines = 2)
+                                                        }
+                                                        Text(tmdbRatingLabel(recommendation.item.tmdbVoteAverage), color = Color(0xFFFFD166), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                                     }
                                                 }
                                             }
@@ -2030,7 +2128,7 @@ class MainActivity : ComponentActivity() {
                             tonalElevation = 0.dp
                         ) {
                             var moreMenu by remember { mutableStateOf(false) }
-                            listOf("Início", "Explorar", "Minha lista").forEach { destination ->
+                            listOf("Início", "Explorar", "Intelligence", "Minha lista").forEach { destination ->
                                 NavigationBarItem(
                                     selected = page == destination,
                                     onClick = { navigateTo(destination) },
@@ -2039,6 +2137,7 @@ class MainActivity : ComponentActivity() {
                                             when (destination) {
                                                 "Início" -> "⌂"
                                                 "Explorar" -> "✦"
+                                                "Intelligence" -> "✧"
                                                 else -> "▣"
                                             },
                                             fontSize = 20.sp,
