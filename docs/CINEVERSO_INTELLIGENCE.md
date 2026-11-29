@@ -45,8 +45,9 @@ Os títulos já existentes na coleção são removidos dos resultados. Cada reco
 
 ### Etapa 3 — Aprendizado de feedback
 - Ações explícitas: gostei, não é para mim e já conheço.
-- Recalcular pesos sem sobrescrever avaliações ou status da Minha Lista.
-- Persistência local apenas se a experiência exigir histórico de feedback.
+- Feedback persistido localmente em preferências do aplicativo, separado do banco da Minha Lista.
+- Gostei aumenta a pontuação de títulos semelhantes; não é para mim e já conheço retiram aquele candidato da lista personalizada.
+- Recalcular recomendações sem sobrescrever avaliações ou status da Minha Lista.
 
 ### Etapa 4 — Descoberta contextual
 - Recomendações por intenção e contexto.
