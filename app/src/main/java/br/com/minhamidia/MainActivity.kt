@@ -542,6 +542,7 @@ class MainActivity : ComponentActivity() {
                 .joinToString(",")
             val tasteProfileKey = all.joinToString("|") { "${it.id}:${it.mediaType}:${it.status}:${it.genres}:${it.rating}:${it.personalRating}" }
             var intelligenceItems by remember { mutableStateOf(emptyList<br.com.minhamidia.intelligence.IntelligentRecommendation>()) }
+            var intelligenceCandidates by remember { mutableStateOf(emptyList<TmdbResult>()) }
             var intelligenceLoading by remember { mutableStateOf(false) }
             var intelligenceError by remember { mutableStateOf("") }
             var intelligenceRefreshToken by remember { mutableIntStateOf(0) }
@@ -618,7 +619,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(page, apiKey, tasteProfileKey, favorites, intelligenceFeedback, intelligenceRefreshToken) {
+            LaunchedEffect(page, apiKey, tasteProfileKey, favorites, intelligenceRefreshToken) {
                 if (page == "Intelligence") {
                     if (apiKey.isBlank()) {
                         intelligenceLoading = false
@@ -698,12 +699,20 @@ class MainActivity : ComponentActivity() {
                                 }
                                 (pools + trending)
                             } else pools
-                            CineVersoIntelligence.rank(candidates.distinctBy { "${it.type}:${it.id}" }, all, profile, 40, intelligenceFeedbackMap)
-                        }.onSuccess { intelligenceItems = it }
+                            candidates.distinctBy { "${it.type}:${it.id}" }
+                        }.onSuccess { intelligenceCandidates = it }
                             .onFailure { intelligenceError = it.message ?: "Não foi possível montar suas recomendações." }
                         intelligenceLoading = false
                     }
                 }
+            }
+            // Feedback changes only rerank the cached candidate pool; they do not
+            // repeat metadata and discovery requests to TMDB.
+            LaunchedEffect(intelligenceCandidates, all, favorites, intelligenceFeedback) {
+                val profile = CineVersoIntelligence.buildProfile(all, favorites)
+                intelligenceItems = CineVersoIntelligence.rank(
+                    intelligenceCandidates, all, profile, 40, intelligenceFeedbackMap
+                )
             }
             LaunchedEffect(apiKey, tasteProfileKey, favorites, homeOrder) {
                 if (apiKey.isNotBlank()) {
