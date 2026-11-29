@@ -143,6 +143,42 @@ class CineVersoIntelligenceTest {
         assertEquals(listOf(916), ranked.map { it.item.id })
     }
 
+    @Test
+    fun feedbackIsScopedToMediaTypeWhenTmdbIdsMatch() {
+        val watched = MediaItem(
+            id = 15, tmdbId = 920, title = "Drama visto",
+            status = "WATCHED", genres = "18", mediaType = "movie"
+        )
+        val library = listOf(watched, watched.copy(id = 16, tmdbId = 921))
+        val profile = CineVersoIntelligence.buildProfile(library, emptySet())
+        val movie = candidate(922, "Mesmo identificador", listOf(18))
+        val series = movie.copy(type = "tv")
+
+        val ranked = CineVersoIntelligence.rank(
+            listOf(movie, series),
+            library,
+            profile,
+            feedback = mapOf("movie:922" to "DISLIKE")
+        )
+
+        assertEquals(listOf("tv"), ranked.map { it.item.type })
+    }
+
+    @Test
+    fun recommendationLimitIsRespected() {
+        val watched = MediaItem(
+            id = 17, tmdbId = 930, title = "Drama visto",
+            status = "WATCHED", genres = "18"
+        )
+        val library = listOf(watched, watched.copy(id = 18, tmdbId = 931))
+        val profile = CineVersoIntelligence.buildProfile(library, emptySet())
+        val candidates = (940..949).map { candidate(it, "Drama $it", listOf(18)) }
+
+        val ranked = CineVersoIntelligence.rank(candidates, library, profile, limit = 3)
+
+        assertEquals(3, ranked.size)
+    }
+
     private fun candidate(
         id: Int,
         title: String,
