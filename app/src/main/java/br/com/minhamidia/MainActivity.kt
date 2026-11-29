@@ -548,6 +548,60 @@ class MainActivity : ComponentActivity() {
             var intelligenceError by remember { mutableStateOf("") }
             var intelligenceRefreshToken by remember { mutableIntStateOf(0) }
             var intelligenceFeedback by remember { mutableStateOf(prefs.getStringSet("intelligence_feedback", emptySet())?.toSet().orEmpty()) }
+            var intelligenceFeedbackMeta by remember { mutableStateOf(prefs.getStringSet("intelligence_feedback_meta", emptySet())?.toSet().orEmpty()) }
+            val intelligenceFeedbackCandidates = remember(intelligenceFeedbackMeta) {
+                intelligenceFeedbackMeta.mapNotNull { raw ->
+                    runCatching {
+                        val json = JSONObject(raw)
+                        val genres = json.optJSONArray("genres") ?: JSONArray()
+                        TmdbResult(
+                            id = json.optInt("id"),
+                            title = json.optString("title"),
+                            type = json.optString("type"),
+                            year = json.optString("year"),
+                            posterPath = json.optString("poster").takeIf { it.isNotBlank() },
+                            overview = json.optString("overview"),
+                            releaseDate = json.optString("releaseDate"),
+                            tmdbVoteAverage = json.optDouble("rating"),
+                            voteCount = json.optInt("voteCount"),
+                            popularity = json.optDouble("popularity"),
+                            genreIds = (0 until genres.length()).map { genres.optInt(it) }.filter { it > 0 }
+                        )
+                    }.getOrNull()?.takeIf { it.id > 0 && it.title.isNotBlank() }
+                }.distinctBy { "${it.type}:${it.id}" }
+            }
+            val updateIntelligenceFeedback: (TmdbResult, String) -> Unit = { item, value ->
+                val key = "${item.type}:${item.id}"
+                val updatedFeedback = intelligenceFeedback.filterNot { it.startsWith("$key=") }.toMutableSet()
+                if (value.isNotBlank()) updatedFeedback.add("$key=$value")
+                intelligenceFeedback = updatedFeedback
+                prefs.edit().putStringSet("intelligence_feedback", updatedFeedback).apply()
+
+                val updatedMeta = intelligenceFeedbackMeta.filterNot { raw ->
+                    runCatching {
+                        val json = JSONObject(raw)
+                        "${json.optString("type")}:${json.optInt("id")}" == key
+                    }.getOrDefault(false)
+                }.toMutableSet()
+                if (value == "LIKE" || value == "DISLIKE") {
+                    val genres = JSONArray().apply { item.genreIds.distinct().forEach { put(it) } }
+                    val snapshot = JSONObject()
+                        .put("id", item.id)
+                        .put("type", item.type)
+                        .put("title", item.title)
+                        .put("year", item.year)
+                        .put("poster", item.posterPath ?: "")
+                        .put("overview", item.overview)
+                        .put("releaseDate", item.releaseDate)
+                        .put("rating", item.tmdbVoteAverage)
+                        .put("voteCount", item.voteCount)
+                        .put("popularity", item.popularity)
+                        .put("genres", genres)
+                    updatedMeta.add(snapshot.toString())
+                }
+                intelligenceFeedbackMeta = updatedMeta
+                prefs.edit().putStringSet("intelligence_feedback_meta", updatedMeta).apply()
+            }
             val intelligenceFeedbackMap = remember(intelligenceFeedback) {
                 intelligenceFeedback.mapNotNull { entry ->
                     val parts = entry.split("=")
@@ -715,10 +769,11 @@ class MainActivity : ComponentActivity() {
             }
             // Feedback changes only rerank the cached candidate pool; they do not
             // repeat metadata and discovery requests to TMDB.
-            LaunchedEffect(intelligenceCandidates, all, favorites, intelligenceFeedback) {
+            LaunchedEffect(intelligenceCandidates, all, favorites, intelligenceFeedback, intelligenceFeedbackCandidates) {
                 val profile = CineVersoIntelligence.buildProfile(all, favorites)
                 intelligenceItems = CineVersoIntelligence.rank(
-                    intelligenceCandidates, all, profile, 40, intelligenceFeedbackMap
+                    intelligenceCandidates, all, profile, 40, intelligenceFeedbackMap,
+                    intelligenceFeedbackCandidates
                 )
             }
             LaunchedEffect(apiKey, tasteProfileKey, favorites, homeOrder) {
@@ -1555,28 +1610,28 @@ class MainActivity : ComponentActivity() {
                                                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                                             TextButton(
                                                                 onClick = {
-                                                                    val updated = intelligenceFeedback.filterNot { it.startsWith("$feedbackKey=") }.toMutableSet()
-                                                                    if (currentFeedback != "LIKE") updated.add("$feedbackKey=LIKE")
-                                                                    intelligenceFeedback = updated
-                                                                    prefs.edit().putStringSet("intelligence_feedback", updated).apply()
+                                                                    updateIntelligenceFeedback(
+                                                                        recommendation.item,
+                                                                        if (currentFeedback == "LIKE") "" else "LIKE"
+                                                                    )
                                                                 },
                                                                 contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
                                                             ) { Text(if (currentFeedback == "LIKE") "Gostei ✓" else "Gostei", color = if (currentFeedback == "LIKE") Purple else Muted, fontSize = 9.sp) }
                                                             TextButton(
                                                                 onClick = {
-                                                                    val updated = intelligenceFeedback.filterNot { it.startsWith("$feedbackKey=") }.toMutableSet()
-                                                                    if (currentFeedback != "DISLIKE") updated.add("$feedbackKey=DISLIKE")
-                                                                    intelligenceFeedback = updated
-                                                                    prefs.edit().putStringSet("intelligence_feedback", updated).apply()
+                                                                    updateIntelligenceFeedback(
+                                                                        recommendation.item,
+                                                                        if (currentFeedback == "DISLIKE") "" else "DISLIKE"
+                                                                    )
                                                                 },
                                                                 contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
                                                             ) { Text(if (currentFeedback == "DISLIKE") "Não é para mim ✓" else "Não é para mim", color = if (currentFeedback == "DISLIKE") Purple else Muted, fontSize = 9.sp) }
                                                             TextButton(
                                                                 onClick = {
-                                                                    val updated = intelligenceFeedback.filterNot { it.startsWith("$feedbackKey=") }.toMutableSet()
-                                                                    if (currentFeedback != "KNOWN") updated.add("$feedbackKey=KNOWN")
-                                                                    intelligenceFeedback = updated
-                                                                    prefs.edit().putStringSet("intelligence_feedback", updated).apply()
+                                                                    updateIntelligenceFeedback(
+                                                                        recommendation.item,
+                                                                        if (currentFeedback == "KNOWN") "" else "KNOWN"
+                                                                    )
                                                                 },
                                                                 contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
                                                             ) { Text(if (currentFeedback == "KNOWN") "Já conheço ✓" else "Já conheço", color = if (currentFeedback == "KNOWN") Purple else Muted, fontSize = 9.sp) }
