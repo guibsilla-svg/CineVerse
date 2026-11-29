@@ -20,12 +20,13 @@ Personalizar a descoberta de filmes e séries com base no comportamento real reg
 1. Nota pessoal (0–10) ou avaliação legada (1–5).
 2. Títulos marcados como assistidos.
 3. Favoritos.
-4. Gêneros associados aos títulos da coleção.
-5. Preferência entre filmes e séries.
-6. Nota e popularidade do TMDB como critérios auxiliares de qualidade e descoberta.
+4. Gêneros associados aos títulos da coleção, incluindo IDs oficiais do TMDB nos novos itens.
+5. Palavras-tema extraídas localmente dos títulos e sinopses, para aproveitar também os itens antigos que ainda não possuem gêneros armazenados.
+6. Preferência entre filmes e séries.
+7. Nota e popularidade do TMDB como critérios auxiliares de qualidade e descoberta.
 
 ## Pontuação inicial
-Com perfil suficiente: afinidade de gênero (68%), qualidade ajustada pela quantidade de votos (24%), popularidade (8%) e pequeno ajuste de formato preferido. Sem sinais suficientes, a ordenação usa qualidade e popularidade, sem fingir conhecer o gosto do usuário.
+Com perfil suficiente: afinidade de gênero (55%), temas recorrentes (13%), qualidade ajustada pela quantidade de votos (24%), popularidade (8%) e pequeno ajuste de formato preferido. Quando os títulos antigos não possuem gêneros, os temas textuais assumem o peso principal. Sem sinais suficientes, a ordenação usa qualidade e popularidade, sem fingir conhecer o gosto do usuário.
 
 Os títulos já existentes na coleção são removidos dos resultados. Cada recomendação recebe até dois motivos legíveis.
 
