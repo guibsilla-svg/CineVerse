@@ -20,7 +20,8 @@ data class TmdbResult(
     val releaseDate: String,
     val tmdbVoteAverage: Double = 0.0,
     val voteCount: Int = 0,
-    val popularity: Double = 0.0
+    val popularity: Double = 0.0,
+    val genreIds: List<Int> = emptyList()
 ) {
     fun toMediaItem() = MediaItem(
         tmdbId = id,
@@ -521,7 +522,10 @@ object TmdbClient {
                         releaseDate = date,
                         tmdbVoteAverage = item.optDouble("vote_average", 0.0),
                         voteCount = item.optInt("vote_count", 0),
-                        popularity = item.optDouble("popularity", 0.0)
+                        popularity = item.optDouble("popularity", 0.0),
+                        genreIds = item.optJSONArray("genre_ids")?.let { genres ->
+                            (0 until genres.length()).map { index -> genres.optInt(index) }.filter { it > 0 }
+                        } ?: emptyList()
                     ))
                 }
             }
