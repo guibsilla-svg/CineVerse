@@ -118,36 +118,61 @@ object CineVersoIntelligence {
         val savedIds = library.mapNotNull { media ->
             media.tmdbId?.let { "${it}:${media.mediaType}" }
         }.toSet()
+        // Positive feedback becomes a local taste signal for future similar titles,
+        // not merely a boost to the exact card that received the action.
+        val likedCandidates = candidates.filter { feedback["${it.type}:${it.id}"] == "LIKE" }
+        val feedbackGenres = profile.genreWeightsByType.mapValues { it.value.toMutableMap() }.toMutableMap()
+        val feedbackTopics = profile.topicWeights.toMutableMap()
+        val feedbackDecades = profile.decadeWeights.toMutableMap()
+        likedCandidates.forEach { liked ->
+            val typeWeights = feedbackGenres.getOrPut(liked.type) { mutableMapOf() }
+            liked.genreIds.distinct().forEach { id ->
+                typeWeights[id] = (typeWeights[id] ?: 0.0) + 1.0
+            }
+            tokenize("${liked.title} ${liked.overview}").distinct().forEach { token ->
+                feedbackTopics[token] = (feedbackTopics[token] ?: 0.0) + 0.65
+            }
+            liked.year.take(4).toIntOrNull()?.let { year ->
+                val decade = "${(year / 10) * 10}s"
+                feedbackDecades[decade] = (feedbackDecades[decade] ?: 0.0) + 0.75
+            }
+        }
+        val tasteProfile = profile.copy(
+            topicWeights = feedbackTopics,
+            decadeWeights = feedbackDecades,
+            hasEnoughSignal = profile.hasEnoughSignal || likedCandidates.isNotEmpty(),
+            genreWeightsByType = feedbackGenres.mapValues { it.value.toMap() }
+        )
         val scored = candidates.asSequence()
             .filter { it.posterPath?.isNotBlank() == true && it.id > 0 && it.title.isNotBlank() && "${it.id}:${it.type}" !in savedIds }
             .filter { feedback["${it.type}:${it.id}"] != "KNOWN" && feedback["${it.type}:${it.id}"] != "DISLIKE" }
             .map { item ->
                 // TMDB movie and TV genre IDs belong to separate catalogs.
                 // Never compare a candidate against another media type's genre profile.
-                val itemGenreWeights = profile.genreWeightsByType[item.type]
-                    ?: if (profile.genreWeightsByType.isEmpty()) profile.genreWeights else emptyMap()
+                val itemGenreWeights = tasteProfile.genreWeightsByType[item.type]
+                    ?: if (tasteProfile.genreWeightsByType.isEmpty()) tasteProfile.genreWeights else emptyMap()
                 val matchedGenres = item.genreIds.mapNotNull { id ->
                     itemGenreWeights[id]?.let { id to it }
                 }
                 val totalWeight = itemGenreWeights.values.sum().coerceAtLeast(1.0)
                 val genreAffinity = (matchedGenres.sumOf { it.second } / totalWeight).coerceIn(0.0, 1.0)
                 val candidateTokens = tokenize("${item.title} ${item.overview}").toSet()
-                val matchedTopics = profile.topicWeights.filterKeys { it in candidateTokens }
-                val topicWeight = profile.topicWeights.values.sum().coerceAtLeast(1.0)
+                val matchedTopics = tasteProfile.topicWeights.filterKeys { it in candidateTokens }
+                val topicWeight = tasteProfile.topicWeights.values.sum().coerceAtLeast(1.0)
                 val topicAffinity = (matchedTopics.values.sum() / topicWeight).coerceIn(0.0, 1.0)
                 val candidateDecade = item.year.toIntOrNull()?.let { "${(it / 10) * 10}s" }
-                val decadeMatch = candidateDecade?.let { profile.decadeWeights[it] } ?: 0.0
-                val decadeWeight = profile.decadeWeights.values.sum().coerceAtLeast(1.0)
+                val decadeMatch = candidateDecade?.let { tasteProfile.decadeWeights[it] } ?: 0.0
+                val decadeWeight = tasteProfile.decadeWeights.values.sum().coerceAtLeast(1.0)
                 val decadeAffinity = (decadeMatch / decadeWeight).coerceIn(0.0, 1.0)
                 val voteConfidence = item.voteCount.toDouble() / (item.voteCount + 180.0)
                 val quality = ((item.tmdbVoteAverage / 10.0) * voteConfidence +
                     0.65 * (1.0 - voteConfidence)).coerceIn(0.0, 1.0)
                 val popularity = (ln(item.popularity.coerceAtLeast(0.0) + 1.0) / ln(101.0)).coerceIn(0.0, 1.0)
-                val typeBonus = if (profile.preferredMediaType == item.type) 0.06 else 0.0
-                val score = if (profile.hasEnoughSignal && itemGenreWeights.isNotEmpty()) {
+                val typeBonus = if (tasteProfile.preferredMediaType == item.type) 0.06 else 0.0
+                val score = if (tasteProfile.hasEnoughSignal && itemGenreWeights.isNotEmpty()) {
                     (genreAffinity * 45.0 + topicAffinity * 8.0 + decadeAffinity * 15.0 + quality * 24.0 + popularity * 8.0 + typeBonus * 100.0)
                         .toInt().coerceIn(0, 100)
-                } else if (profile.hasEnoughSignal) {
+                } else if (tasteProfile.hasEnoughSignal) {
                     (topicAffinity * 50.0 + decadeAffinity * 18.0 + quality * 24.0 + popularity * 8.0 + typeBonus * 100.0)
                         .toInt().coerceIn(0, 100)
                 } else {
@@ -156,21 +181,21 @@ object CineVersoIntelligence {
                 val userFeedback = feedback["${item.type}:${item.id}"]
                 val adjustedScore = (score + if (userFeedback == "LIKE") 12 else 0).coerceIn(0, 100)
                 val reasons = buildList {
-                    if (userFeedback == "LIKE") add("Você demonstrou interesse em títulos semelhantes")
-                    if (profile.hasEnoughSignal && matchedGenres.isNotEmpty()) {
+                    if (userFeedback == "LIKE") add("Você marcou este título como gostei")
+                    if (tasteProfile.hasEnoughSignal && matchedGenres.isNotEmpty()) {
                         val best = matchedGenres.maxByOrNull { it.second }?.first
                         val genreName = best?.let { genreLabels[it] }
                         if (genreName != null) add("Combina com seu interesse em $genreName")
                     }
-                    if (profile.hasEnoughSignal && matchedTopics.isNotEmpty() && matchedGenres.isEmpty()) add("Temas próximos aos títulos que você curtiu")
-                    if (profile.hasEnoughSignal && decadeMatch > 0.0 && matchedGenres.isEmpty() && matchedTopics.isEmpty()) add("Década semelhante às suas escolhas")
-                    if (profile.hasEnoughSignal && profile.preferredMediaType == item.type) add(
+                    if (tasteProfile.hasEnoughSignal && matchedTopics.isNotEmpty() && matchedGenres.isEmpty()) add("Temas próximos aos títulos que você curtiu")
+                    if (tasteProfile.hasEnoughSignal && decadeMatch > 0.0 && matchedGenres.isEmpty() && matchedTopics.isEmpty()) add("Década semelhante às suas escolhas")
+                    if (tasteProfile.hasEnoughSignal && tasteProfile.preferredMediaType == item.type) add(
                         if (item.type == "tv") "Você costuma acompanhar séries" else "Você costuma escolher filmes"
                     )
                     if (item.tmdbVoteAverage >= 7.0 && item.voteCount >= 100) add("Boa avaliação no TMDB")
                     if (isEmpty()) add("Uma descoberta para ampliar seu repertório")
                 }.take(2)
-                IntelligentRecommendation(item, adjustedScore, reasons, personalized = profile.hasEnoughSignal)
+                IntelligentRecommendation(item, adjustedScore, reasons, personalized = tasteProfile.hasEnoughSignal)
             }
             .sortedWith(compareByDescending<IntelligentRecommendation> { it.score }
                 .thenByDescending { it.item.popularity })
