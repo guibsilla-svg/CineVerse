@@ -488,6 +488,39 @@ class CineVersoIntelligenceTest {
         assertTrue(movieProfile.decadeWeightsByType["tv"].orEmpty().isEmpty())
     }
 
+    @Test
+    fun movieProfileDoesNotPersonalizeTvCandidatesWithoutTvSignals() {
+        val first = MediaItem(
+            id = 48, tmdbId = 1110, title = "Aventura espacial",
+            status = "WATCHED", genres = "28", mediaType = "movie", year = "1984",
+            overview = "Exploração espacial com mistérios e jornadas"
+        )
+        val second = first.copy(id = 49, tmdbId = 1111, title = "Jornada espacial", year = "1988")
+        val profile = CineVersoIntelligence.buildProfile(listOf(first, second), emptySet())
+        val candidateTv = candidate(1112, "Drama contemporâneo", listOf(18), year = "2022").copy(type = "tv")
+        val result = CineVersoIntelligence.rank(listOf(candidateTv), listOf(first, second), profile).single()
+
+        assertTrue(!result.personalized)
+        assertTrue(result.reasons.none { it.contains("interesse em") || it.contains("temas próximos") })
+    }
+
+    @Test
+    fun moviePositiveFeedbackDoesNotPersonalizeTvCandidates() {
+        val likedMovie = candidate(1113, "Aventura espacial favorita", listOf(878), year = "1980")
+        val tvCandidate = candidate(1114, "Aventura espacial em série", listOf(10759), year = "2022")
+            .copy(type = "tv", overview = likedMovie.overview)
+        val emptyProfile = CineVersoIntelligence.buildProfile(emptyList(), emptySet())
+
+        val result = CineVersoIntelligence.rank(
+            listOf(tvCandidate), emptyList(), emptyProfile,
+            feedback = mapOf("movie:1113" to "LIKE"),
+            feedbackItems = listOf(likedMovie)
+        ).single()
+
+        assertTrue(!result.personalized)
+        assertTrue(result.reasons.none { it.contains("interesse em") || it.contains("temas próximos") })
+    }
+
     private fun candidate(
         id: Int,
         title: String,
