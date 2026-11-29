@@ -10,6 +10,7 @@ import kotlin.math.ln
 data class CineTasteProfile(
     val genreWeights: Map<Int, Double>,
     val topicWeights: Map<String, Double>,
+    val decadeWeights: Map<String, Double>,
     val preferredMediaType: String?,
     val ratedTitles: Int,
     val watchedTitles: Int,
@@ -64,6 +65,7 @@ object CineVersoIntelligence {
         }
         val genreWeights = mutableMapOf<Int, Double>()
         val topicWeights = mutableMapOf<String, Double>()
+        val decadeWeights = mutableMapOf<String, Double>()
         signals.forEach { (item, strength, _) ->
             parseGenres(item.genres).forEach { id ->
                 genreWeights[id] = (genreWeights[id] ?: 0.0) + strength
@@ -71,12 +73,17 @@ object CineVersoIntelligence {
             tokenize("${item.title} ${item.overview}").distinct().forEach { token ->
                 topicWeights[token] = (topicWeights[token] ?: 0.0) + strength
             }
+            item.year.take(4).toIntOrNull()?.let { year ->
+                val decade = "${(year / 10) * 10}s"
+                decadeWeights[decade] = (decadeWeights[decade] ?: 0.0) + strength
+            }
         }
         val typeCounts = signals.groupingBy { it.first.mediaType }.eachCount()
         val preferredType = typeCounts.maxByOrNull { it.value }?.takeIf { it.value >= 2 }?.key
         return CineTasteProfile(
             genreWeights = genreWeights,
             topicWeights = topicWeights,
+            decadeWeights = decadeWeights,
             preferredMediaType = preferredType,
             ratedTitles = signals.count { it.first.personalRating > 0 || it.first.rating > 0 },
             watchedTitles = items.count { it.status == "WATCHED" },
@@ -106,16 +113,20 @@ object CineVersoIntelligence {
                 val matchedTopics = profile.topicWeights.filterKeys { it in candidateTokens }
                 val topicWeight = profile.topicWeights.values.sum().coerceAtLeast(1.0)
                 val topicAffinity = (matchedTopics.values.sum() / topicWeight).coerceIn(0.0, 1.0)
+                val candidateDecade = item.year.toIntOrNull()?.let { "${(it / 10) * 10}s" }
+                val decadeMatch = candidateDecade?.let { profile.decadeWeights[it] } ?: 0.0
+                val decadeWeight = profile.decadeWeights.values.sum().coerceAtLeast(1.0)
+                val decadeAffinity = (decadeMatch / decadeWeight).coerceIn(0.0, 1.0)
                 val voteConfidence = item.voteCount.toDouble() / (item.voteCount + 180.0)
                 val quality = ((item.tmdbVoteAverage / 10.0) * voteConfidence +
                     0.65 * (1.0 - voteConfidence)).coerceIn(0.0, 1.0)
                 val popularity = (ln(item.popularity.coerceAtLeast(0.0) + 1.0) / ln(101.0)).coerceIn(0.0, 1.0)
                 val typeBonus = if (profile.preferredMediaType == item.type) 0.06 else 0.0
                 val score = if (profile.hasEnoughSignal && profile.genreWeights.isNotEmpty()) {
-                    (genreAffinity * 55.0 + topicAffinity * 13.0 + quality * 24.0 + popularity * 8.0 + typeBonus * 100.0)
+                    (genreAffinity * 45.0 + topicAffinity * 8.0 + decadeAffinity * 15.0 + quality * 24.0 + popularity * 8.0 + typeBonus * 100.0)
                         .toInt().coerceIn(0, 100)
                 } else if (profile.hasEnoughSignal) {
-                    (topicAffinity * 68.0 + quality * 24.0 + popularity * 8.0 + typeBonus * 100.0)
+                    (topicAffinity * 50.0 + decadeAffinity * 18.0 + quality * 24.0 + popularity * 8.0 + typeBonus * 100.0)
                         .toInt().coerceIn(0, 100)
                 } else {
                     (quality * 70.0 + popularity * 30.0).toInt().coerceIn(0, 100)
@@ -127,6 +138,7 @@ object CineVersoIntelligence {
                         if (genreName != null) add("Combina com seu interesse em ${genreName.replaceFirstChar { it.uppercase() }}")
                     }
                     if (matchedTopics.isNotEmpty() && matchedGenres.isEmpty()) add("Temas próximos aos títulos que você curtiu")
+                    if (decadeMatch > 0.0 && matchedGenres.isEmpty() && matchedTopics.isEmpty()) add("Década semelhante às suas escolhas")
                     if (profile.preferredMediaType == item.type) add(
                         if (item.type == "tv") "Você costuma acompanhar séries" else "Você costuma escolher filmes"
                     )
