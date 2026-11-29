@@ -97,6 +97,52 @@ class CineVersoIntelligenceTest {
         assertTrue(liked.score > baseline.score)
     }
 
+
+    @Test
+    fun twoFavoritesAreEnoughToBuildTasteSignals() {
+        val first = MediaItem(
+            id = 10, tmdbId = 910, title = "Favorito de ação",
+            status = "WATCHLIST", genres = "28", year = "2010"
+        )
+        val second = MediaItem(
+            id = 11, tmdbId = 911, title = "Outra ação favorita",
+            status = "WATCHLIST", genres = "28", year = "2012"
+        )
+
+        val profile = CineVersoIntelligence.buildProfile(
+            listOf(first, second), setOf("10", "11")
+        )
+
+        assertTrue(profile.hasEnoughSignal)
+        assertEquals(2, profile.favoriteTitles)
+        assertTrue((profile.genreWeights[28] ?: 0.0) > 0.0)
+    }
+
+    @Test
+    fun oneWatchedTitleIsNotEnoughToClaimPersonalization() {
+        val onlyTitle = MediaItem(
+            id = 12, tmdbId = 912, title = "Único título",
+            status = "WATCHED", genres = "18"
+        )
+
+        val profile = CineVersoIntelligence.buildProfile(listOf(onlyTitle), emptySet())
+
+        assertTrue(!profile.hasEnoughSignal)
+    }
+
+    @Test
+    fun candidatesWithoutPosterAreNotDisplayed() {
+        val first = MediaItem(id = 13, tmdbId = 913, title = "Drama visto", status = "WATCHED", genres = "18")
+        val library = listOf(first, first.copy(id = 14, tmdbId = 914))
+        val profile = CineVersoIntelligence.buildProfile(library, emptySet())
+        val withoutPoster = candidate(915, "Sem cartaz", listOf(18)).copy(posterPath = null)
+        val withPoster = candidate(916, "Com cartaz", listOf(18))
+
+        val ranked = CineVersoIntelligence.rank(listOf(withoutPoster, withPoster), library, profile)
+
+        assertEquals(listOf(916), ranked.map { it.item.id })
+    }
+
     private fun candidate(
         id: Int,
         title: String,
