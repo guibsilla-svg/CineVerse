@@ -263,7 +263,10 @@ object CineVersoIntelligence {
                 IntelligentRecommendation(item, adjustedScore, reasons, personalized = hasTypeSignal)
             }
             .sortedWith(compareByDescending<IntelligentRecommendation> { it.score }
-                .thenByDescending { it.item.popularity })
+                .thenByDescending { it.item.popularity }
+                .thenBy { normalize(it.item.title) }
+                .thenBy { it.item.type }
+                .thenBy { it.item.id })
             .distinctBy { recommendation ->
                 val item = recommendation.item
                 "${item.type}:${normalize(item.title)}:${item.year.take(4)}"
@@ -302,6 +305,9 @@ object CineVersoIntelligence {
                     val repetitionPenalty = (mostUsedGenre.coerceAtMost(3) * 2)
                     recommendation.score + mediaBalanceBonus + genreNoveltyBonus - repetitionPenalty
                 }.thenBy { it.item.popularity }
+                    .thenBy { normalize(it.item.title) }
+                    .thenBy { it.item.type }
+                    .thenBy { it.item.id }
             ) ?: break
             selected.add(next)
             remaining.remove(next)
