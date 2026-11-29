@@ -625,23 +625,57 @@ class MainActivity : ComponentActivity() {
                         intelligenceLoading = true
                         intelligenceError = ""
                         val profile = CineVersoIntelligence.buildProfile(all, favorites)
-                        val topGenres = profile.genreWeights.entries.sortedByDescending { it.value }.take(2).map { it.key }
+                        val topGenres = profile.genreWeights.entries.sortedByDescending { it.value }.take(3).map { it.key }
                         runCatching {
+                            val tasteSources = all.asSequence()
+                                .filter { it.tmdbId != null && (it.status == "WATCHED" || it.personalRating >= 7 || it.rating >= 4 || it.id.toString() in favorites) }
+                                .sortedByDescending { maxOf(it.personalRating, it.rating * 2, if (it.id.toString() in favorites) 8 else 0) }
+                                .take(6).toList()
+                            val metadata = tasteSources.mapNotNull { media ->
+                                val cacheKey = "intelligence_meta_${media.mediaType}_${media.tmdbId}"
+                                val cached = prefs.getString(cacheKey, null)
+                                if (cached != null) runCatching {
+                                    val json = JSONObject(cached)
+                                    TmdbClient.TmdbIntelligenceMetadata(
+                                        json.optString("language"),
+                                        json.optJSONArray("countries")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty(),
+                                        json.optJSONArray("cast")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty(),
+                                        json.optJSONArray("directors")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty()
+                                    )
+                                }.getOrNull() else runCatching {
+                                    val value = TmdbClient.intelligenceMetadata(media.tmdbId!!, media.mediaType, apiKey)
+                                    val json = JSONObject().put("language", value.language)
+                                        .put("countries", JSONArray(value.countries))
+                                        .put("cast", JSONArray(value.castIds))
+                                        .put("directors", JSONArray(value.directorIds))
+                                    prefs.edit().putString(cacheKey, json.toString()).apply()
+                                    value
+                                }.getOrNull()
+                            }
+                            val languages = metadata.map { it.language }.filter { it.length == 2 }
+                                .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(2).map { it.key }
+                            val countries = metadata.flatMap { it.countries }.groupingBy { it }.eachCount()
+                                .entries.sortedByDescending { it.value }.take(2).map { it.key }
+                            val castIds = metadata.flatMap { it.castIds }.groupingBy { it }.eachCount()
+                                .entries.sortedByDescending { it.value }.take(5).map { it.key }
+                            val directorIds = metadata.flatMap { it.directorIds }.groupingBy { it }.eachCount()
+                                .entries.sortedByDescending { it.value }.take(3).map { it.key }
                             val types = listOf("movie", "tv")
                             val pools = coroutineScope {
                                 types.map { type ->
                                     async {
-                                        if (topGenres.isEmpty()) {
-                                            if (type == "movie") TmdbClient.trendingMovies(apiKey) else TmdbClient.trendingShows(apiKey)
-                                        } else {
-                                            topGenres.map { genreId ->
-                                                async { TmdbClient.catalog(type, "trending", 1, genreId, apiKey) }
-                                            }.awaitAll().flatten()
-                                        }
+                                        TmdbClient.discoverIntelligence(
+                                            type, topGenres, languages, countries,
+                                            castIds, directorIds, apiKey
+                                        )
                                     }
                                 }.awaitAll().flatten()
                             }
-                            CineVersoIntelligence.rank(pools.distinctBy { "${it.type}:${it.id}" }, all, profile, 40, intelligenceFeedbackMap)
+                            val fallback = if (pools.isEmpty()) coroutineScope {
+                                listOf(async { TmdbClient.trendingMovies(apiKey) }, async { TmdbClient.trendingShows(apiKey) })
+                                    .awaitAll().flatten()
+                            } else pools
+                            CineVersoIntelligence.rank(fallback.distinctBy { "${it.type}:${it.id}" }, all, profile, 40, intelligenceFeedbackMap)
                         }.onSuccess { intelligenceItems = it }
                             .onFailure { intelligenceError = it.message ?: "Não foi possível montar suas recomendações." }
                         intelligenceLoading = false
