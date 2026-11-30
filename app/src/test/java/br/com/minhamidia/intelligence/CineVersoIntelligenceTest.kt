@@ -703,6 +703,21 @@ class CineVersoIntelligenceTest {
         assertEquals(5, ranked.count { it.item.type == "tv" })
     }
 
+    @Test
+    fun diversityTieBreakUsesSameAlphabeticalOrderAsPrimaryRanking() {
+        val zulu = candidate(1601, "Zulu descoberta", listOf(18))
+            .copy(popularity = 20.0, tmdbVoteAverage = 7.0, voteCount = 1000)
+        val alpha = candidate(1602, "Alpha descoberta", listOf(18))
+            .copy(popularity = 20.0, tmdbVoteAverage = 7.0, voteCount = 1000)
+        val profile = CineVersoIntelligence.buildProfile(emptyList(), emptySet())
+
+        val ranked = CineVersoIntelligence.rank(
+            listOf(zulu, alpha), emptyList(), profile, limit = 2
+        )
+
+        assertEquals(listOf("Alpha descoberta", "Zulu descoberta"), ranked.map { it.item.title })
+    }
+
     private fun candidate(
         id: Int,
         title: String,
