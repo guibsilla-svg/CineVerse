@@ -296,8 +296,8 @@ object CineVersoIntelligence {
             // Other catalogs keep their own diversity ceiling when genuine alternatives exist.
             val eligible = diverseEligible
             if (eligible.isEmpty()) break
-            val next = eligible.maxWithOrNull(
-                compareBy<IntelligentRecommendation> { recommendation ->
+            val next = eligible.sortedWith(
+                compareByDescending<IntelligentRecommendation> { recommendation ->
                     val item = recommendation.item
                     val genres = item.genreIds.distinct()
                     val genreCountsForItem = genres.map { genreCounts[item.type to it] ?: 0 }
@@ -307,13 +307,14 @@ object CineVersoIntelligence {
                     val availableTypes = scored.map { it.item.type }.distinct().size
                     val mediaBalanceBonus = if (availableTypes > 1 && typeCount < (selected.size + 1) / availableTypes) 4 else 0
                     val genreNoveltyBonus = when (leastUsedGenre) { 0 -> 5; 1 -> 2; else -> 0 }
-                    val repetitionPenalty = (mostUsedGenre.coerceAtMost(3) * 2)
+                    val repetitionPenalty = mostUsedGenre.coerceAtMost(3) * 2
                     recommendation.score + mediaBalanceBonus + genreNoveltyBonus - repetitionPenalty
-                }.thenBy { it.item.popularity }
+                }
+                    .thenByDescending { it.item.popularity }
                     .thenBy { normalize(it.item.title) }
                     .thenBy { it.item.type }
                     .thenBy { it.item.id }
-            ) ?: break
+            ).firstOrNull() ?: break
             selected.add(next)
             remaining.remove(next)
             next.item.genreIds.distinct().forEach { id ->
