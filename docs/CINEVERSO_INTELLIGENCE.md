@@ -114,3 +114,10 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 - Um catálogo composto por um único gênero pode preencher seu limite sem ser restringido artificialmente por gêneros existentes apenas no outro tipo de mídia.
 - Catálogos que realmente possuem alternativas continuam respeitando o teto de repetição por gênero.
 - Teste de regressão cobre dois catálogos de gênero único coexistindo na mesma lista.
+
+
+### Etapa 13 — Compatibilidade dos filtros de pessoas no TMDB
+- A descoberta de filmes utiliza os filtros específicos `with_cast` e `with_crew`.
+- A descoberta de séries utiliza o filtro unificado `with_people`, compatível com elenco, direção e criadores.
+- A remoção progressiva dos filtros pessoais também reconhece `with_people`, preservando o relaxamento gradual da consulta.
+- Os parâmetros foram extraídos para uma função pura e receberam testes unitários separados para filmes e séries.
