@@ -725,13 +725,13 @@ class MainActivity : ComponentActivity() {
                                 .take(6).toList()
                             // Fetch the small taste sample concurrently, with a strict limit to keep TMDB responsive.
                             val metadataSemaphore = kotlinx.coroutines.sync.Semaphore(3)
-                            val metadata = coroutineScope {
+                            val metadataByType = coroutineScope {
                                 tasteSources.map { media ->
                                     async {
                                         metadataSemaphore.withPermit {
                                             val cacheKey = "intelligence_meta_${media.mediaType}_${media.tmdbId}"
                                             val cached = prefs.getString(cacheKey, null)
-                                            if (cached != null) runCatching {
+                                            val value = if (cached != null) runCatching {
                                                 val json = JSONObject(cached)
                                                 TmdbIntelligenceMetadata(
                                                     json.optString("language"),
@@ -740,33 +740,35 @@ class MainActivity : ComponentActivity() {
                                                     json.optJSONArray("directors")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty()
                                                 )
                                             }.getOrNull() else runCatching {
-                                                val value = TmdbClient.intelligenceMetadata(media.tmdbId!!, media.mediaType, apiKey)
-                                                val json = JSONObject().put("language", value.language)
-                                                    .put("countries", JSONArray(value.countries))
-                                                    .put("cast", JSONArray(value.castIds))
-                                                    .put("directors", JSONArray(value.directorIds))
+                                                val fetched = TmdbClient.intelligenceMetadata(media.tmdbId!!, media.mediaType, apiKey)
+                                                val json = JSONObject().put("language", fetched.language)
+                                                    .put("countries", JSONArray(fetched.countries))
+                                                    .put("cast", JSONArray(fetched.castIds))
+                                                    .put("directors", JSONArray(fetched.directorIds))
                                                 prefs.edit().putString(cacheKey, json.toString()).apply()
-                                                value
+                                                fetched
                                             }.getOrElse { error ->
                                                 if (error is CancellationException) throw error
                                                 null
                                             }
+                                            value?.let { media.mediaType to it }
                                         }
                                     }
-                                }.awaitAll().filterNotNull()
+                                }.awaitAll().filterNotNull().groupBy({ it.first }, { it.second })
                             }
-                            val languages = metadata.map { it.language }.filter { it.length == 2 }
-                                .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(2).map { it.key }
-                            val countries = metadata.flatMap { it.countries }.groupingBy { it }.eachCount()
-                                .entries.sortedByDescending { it.value }.take(2).map { it.key }
-                            val castIds = metadata.flatMap { it.castIds }.groupingBy { it }.eachCount()
-                                .entries.sortedByDescending { it.value }.take(5).map { it.key }
-                            val directorIds = metadata.flatMap { it.directorIds }.groupingBy { it }.eachCount()
-                                .entries.sortedByDescending { it.value }.take(3).map { it.key }
                             val types = listOf("movie", "tv")
                             val pools = coroutineScope {
                                 types.map { type ->
                                     async {
+                                        val typeMetadata = metadataByType[type].orEmpty()
+                                        val languages = typeMetadata.map { it.language }.filter { it.length == 2 }
+                                            .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(2).map { it.key }
+                                        val countries = typeMetadata.flatMap { it.countries }.groupingBy { it }.eachCount()
+                                            .entries.sortedByDescending { it.value }.take(2).map { it.key }
+                                        val castIds = typeMetadata.flatMap { it.castIds }.groupingBy { it }.eachCount()
+                                            .entries.sortedByDescending { it.value }.take(5).map { it.key }
+                                        val directorIds = typeMetadata.flatMap { it.directorIds }.groupingBy { it }.eachCount()
+                                            .entries.sortedByDescending { it.value }.take(3).map { it.key }
                                         TmdbClient.discoverIntelligence(
                                             type, if (type == "tv") topTvGenres else topMovieGenres,
                                             languages, countries, castIds, directorIds, apiKey
