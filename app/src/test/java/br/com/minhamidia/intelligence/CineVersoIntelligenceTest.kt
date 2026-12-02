@@ -2,11 +2,45 @@ package br.com.minhamidia.intelligence
 
 import br.com.minhamidia.data.MediaItem
 import br.com.minhamidia.data.TmdbResult
+import br.com.minhamidia.data.TmdbClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CineVersoIntelligenceTest {
+
+
+    @Test
+    fun tvDiscoveryUsesUnifiedPeopleFilterInsteadOfMovieOnlyFilters() {
+        val params = TmdbClient.intelligenceDiscoverParameters(
+            type = "tv",
+            genreIds = listOf(18),
+            languages = listOf("pt"),
+            countries = listOf("BR"),
+            castIds = listOf(10, 11),
+            directorIds = listOf(11, 12)
+        )
+
+        assertEquals("10|11|12", params["with_people"])
+        assertTrue("with_cast" !in params)
+        assertTrue("with_crew" !in params)
+    }
+
+    @Test
+    fun movieDiscoveryKeepsSeparateCastAndCrewFilters() {
+        val params = TmdbClient.intelligenceDiscoverParameters(
+            type = "movie",
+            genreIds = listOf(28),
+            languages = listOf("en"),
+            countries = listOf("US"),
+            castIds = listOf(20, 21),
+            directorIds = listOf(30)
+        )
+
+        assertEquals("20|21", params["with_cast"])
+        assertEquals("30", params["with_crew"])
+        assertTrue("with_people" !in params)
+    }
 
     @Test
     fun matchingGenreRanksAboveUnrelatedGenre() {
