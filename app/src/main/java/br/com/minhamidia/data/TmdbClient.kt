@@ -409,8 +409,15 @@ object TmdbClient {
         if (genreIds.isNotEmpty()) params["with_genres"] = genreIds.distinct().take(3).joinToString("|")
         if (languages.isNotEmpty()) params["with_original_language"] = languages.distinct().take(3).joinToString("|")
         if (countries.isNotEmpty()) params["with_origin_country"] = countries.distinct().take(3).joinToString("|")
-        if (castIds.isNotEmpty()) params["with_cast"] = castIds.distinct().take(5).joinToString("|")
-        if (directorIds.isNotEmpty()) params["with_crew"] = directorIds.distinct().take(3).joinToString("|")
+        // TMDB exposes movie cast and crew as separate filters, while TV discovery
+        // uses the unified with_people parameter for actors, directors and creators.
+        if (media == "tv") {
+            val peopleIds = (castIds + directorIds).distinct().take(8)
+            if (peopleIds.isNotEmpty()) params["with_people"] = peopleIds.joinToString("|")
+        } else {
+            if (castIds.isNotEmpty()) params["with_cast"] = castIds.distinct().take(5).joinToString("|")
+            if (directorIds.isNotEmpty()) params["with_crew"] = directorIds.distinct().take(3).joinToString("|")
+        }
 
         // The complete intersection is the most personalized query, but it can be
         // too restrictive for smaller profiles. Relax only one layer at a time:
@@ -422,6 +429,7 @@ object TmdbClient {
         val withoutPeople = params.toMutableMap().apply {
             remove("with_cast")
             remove("with_crew")
+            remove("with_people")
         }
         val regional = request("/discover/$media", credential, withoutPeople)
         val combined = (strict + regional).distinctBy { it.id }
