@@ -392,15 +392,14 @@ object TmdbClient {
         return TmdbIntelligenceMetadata(details.optString("original_language"), countries, castIds, directors)
     }
 
-    suspend fun discoverIntelligence(
+    internal fun intelligenceDiscoverParameters(
         type: String,
         genreIds: List<Int>,
         languages: List<String>,
         countries: List<String>,
         castIds: List<Int>,
-        directorIds: List<Int>,
-        credential: String
-    ): List<TmdbResult> {
+        directorIds: List<Int>
+    ): Map<String, String> {
         val media = if (type == "tv") "tv" else "movie"
         val params = mutableMapOf(
             "language" to "pt-BR", "sort_by" to "popularity.desc",
@@ -418,6 +417,20 @@ object TmdbClient {
             if (castIds.isNotEmpty()) params["with_cast"] = castIds.distinct().take(5).joinToString("|")
             if (directorIds.isNotEmpty()) params["with_crew"] = directorIds.distinct().take(3).joinToString("|")
         }
+        return params
+    }
+
+    suspend fun discoverIntelligence(
+        type: String,
+        genreIds: List<Int>,
+        languages: List<String>,
+        countries: List<String>,
+        castIds: List<Int>,
+        directorIds: List<Int>,
+        credential: String
+    ): List<TmdbResult> {
+        val media = if (type == "tv") "tv" else "movie"
+        val params = intelligenceDiscoverParameters(type, genreIds, languages, countries, castIds, directorIds)
 
         // The complete intersection is the most personalized query, but it can be
         // too restrictive for smaller profiles. Relax only one layer at a time:
