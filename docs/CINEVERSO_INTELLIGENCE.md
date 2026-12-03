@@ -132,3 +132,9 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 - As consultas limitadas pelo semáforo preservam o cancelamento estruturado das coroutines.
 - Falhas comuns de rede continuam isoladas por consulta, mas `CancellationException` é propagada para interromper corretamente o trabalho cancelado.
 - O semáforo é liberado em `finally`, inclusive em cancelamentos e falhas.
+
+
+### Etapa 16 — Cancelamento seguro na interface de franquias
+- As rotinas que identificam franquias ausentes e carregam coleções na tela Franquias e em Minha Lista propagam `CancellationException`.
+- Falhas comuns de rede permanecem toleradas por item, sem transformar cancelamento de navegação ou descarte da tela em erro silencioso.
+- O limite de quatro consultas simultâneas continua aplicado nas buscas concorrentes.
