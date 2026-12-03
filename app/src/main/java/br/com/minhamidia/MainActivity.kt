@@ -2265,7 +2265,12 @@ class MainActivity : ComponentActivity() {
                                                                     it.optString("tag_name").removePrefix("v").startsWith("1.0.") &&
                                                                         !it.optBoolean("draft") && !it.optBoolean("prerelease")
                                                                 }
-                                                                .maxByOrNull { it.optString("tag_name").removePrefix("v") }
+                                                                .maxWithOrNull { a, b ->
+                                                                    compareVersions(
+                                                                        a.optString("tag_name").removePrefix("v"),
+                                                                        b.optString("tag_name").removePrefix("v")
+                                                                    )
+                                                                }
                                                             val tag = latest?.optString("tag_name")?.removePrefix("v").orEmpty()
                                                             val assets = latest?.optJSONArray("assets")
                                                             val apk = assets?.let { array ->
