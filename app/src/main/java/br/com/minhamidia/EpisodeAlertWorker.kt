@@ -13,6 +13,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import br.com.minhamidia.data.AppDatabase
 import br.com.minhamidia.data.TmdbClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -87,6 +88,8 @@ class EpisodeAlertWorker(context: Context, params: WorkerParameters) : Coroutine
                 prefs.edit().putBoolean(releaseKey, true).apply()
             }
             Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: SecurityException) {
             Result.success()
         } catch (_: Exception) {
