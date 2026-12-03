@@ -2369,6 +2369,31 @@ class MainActivity : ComponentActivity() {
                                     Spacer(Modifier.height(14.dp))
                                 }
                                 
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .background(
+                                            androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF302047), Color(0xFF171321))),
+                                            RoundedCornerShape(18.dp)
+                                        )
+                                        .clickable { navigateTo("Intelligence") }
+                                        .padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("CINEVERSO INTELLIGENCE", color = Color(0xFFD7B5FF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                                        Text("Descubra o que combina com você", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            if (intelligenceProfile.hasEnoughSignal)
+                                                "${intelligenceProfile.watchedTitles} assistidos • ${intelligenceProfile.ratedTitles} avaliados • recomendações personalizadas"
+                                            else
+                                                "Seu perfil aprende com sua coleção, avaliações e favoritos",
+                                            color = Muted, fontSize = 10.sp, maxLines = 2
+                                        )
+                                        Text("EXPLORAR RECOMENDAÇÕES  →", color = Color(0xFFD7B5FF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                    }
+                                    Text("✧", color = Color(0xFFD7B5FF), fontSize = 38.sp, fontWeight = FontWeight.Light)
+                                }
+                                Spacer(Modifier.height(14.dp))
                                 Spacer(Modifier.height(14.dp))
                                 Row(
                                     Modifier.fillMaxWidth()
