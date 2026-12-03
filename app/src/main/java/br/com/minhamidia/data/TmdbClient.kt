@@ -420,6 +420,16 @@ object TmdbClient {
         return params
     }
 
+    internal fun intelligenceGenreOnlyParameters(params: Map<String, String>): Map<String, String> =
+        params.toMutableMap().apply {
+            keys.removeAll(
+                setOf(
+                    "with_original_language", "with_origin_country",
+                    "with_cast", "with_crew", "with_people"
+                )
+            )
+        }
+
     suspend fun discoverIntelligence(
         type: String,
         genreIds: List<Int>,
@@ -448,9 +458,7 @@ object TmdbClient {
         val combined = (strict + regional).distinctBy { it.id }
         if (combined.size >= 12 || genreIds.isEmpty()) return combined
 
-        val genreOnly = params.toMutableMap().apply {
-            keys.removeAll(setOf("with_original_language", "with_origin_country", "with_cast", "with_crew"))
-        }
+        val genreOnly = intelligenceGenreOnlyParameters(params)
         val broad = request("/discover/$media", credential, genreOnly)
         return (combined + broad).distinctBy { it.id }
     }
