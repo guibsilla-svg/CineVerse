@@ -138,3 +138,10 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 - As rotinas que identificam franquias ausentes e carregam coleções na tela Franquias e em Minha Lista propagam `CancellationException`.
 - Falhas comuns de rede permanecem toleradas por item, sem transformar cancelamento de navegação ou descarte da tela em erro silencioso.
 - O limite de quatro consultas simultâneas continua aplicado nas buscas concorrentes.
+
+
+### Etapa 17 — Cancelamento estruturado nas operações assíncronas da interface
+- Introduzido `runCatchingCancellable`, equivalente ao tratamento de resultado anterior, mas com propagação explícita de `CancellationException`.
+- Aplicado aos pontos de consulta TMDB e tratamento de resultados em MainActivity, incluindo detalhes, trailers, temporadas, catálogo, descoberta, metadados e recomendações.
+- Falhas comuns continuam convertidas em `Result.failure` e seguem o fluxo visual já existente; cancelamentos não são convertidos em erros recuperáveis.
+- O helper preserva a semântica de sucesso/falha sem alterar dados Room, preferências, status, progresso ou Minha Lista.
