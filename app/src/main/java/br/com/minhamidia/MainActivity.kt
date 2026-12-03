@@ -103,7 +103,7 @@ private fun cinePalette(name: String): Triple<Color, Color, Color> = when (name)
 
 
 private fun markAllSeriesEpisodesWatched(progressJson: String): String {
-    val seasons = runCatching { JSONArray(progressJson) }.getOrElse { JSONArray() }
+    val seasons = runCatchingCancellable { JSONArray(progressJson) }.getOrElse { JSONArray() }
     for (i in 0 until seasons.length()) {
         val season = seasons.optJSONObject(i) ?: continue
         season.put("status", "WATCHED")
@@ -117,7 +117,7 @@ private fun markAllSeriesEpisodesWatched(progressJson: String): String {
 
 private fun mergeSavedSeasonProgress(importedJson: String, savedJson: String): String {
     val fresh = JSONArray(importedJson)
-    val saved = runCatching { JSONArray(savedJson) }.getOrNull() ?: return fresh.toString()
+    val saved = runCatchingCancellable { JSONArray(savedJson) }.getOrNull() ?: return fresh.toString()
     for (i in 0 until fresh.length()) {
         val season = fresh.optJSONObject(i) ?: continue
         val oldSeason = (0 until saved.length()).mapNotNull { saved.optJSONObject(it) }
@@ -135,6 +135,16 @@ private fun mergeSavedSeasonProgress(importedJson: String, savedJson: String): S
     return fresh.toString()
 }
 
+/** Like runCatching, but never converts coroutine cancellation into an ordinary failure. */
+private inline fun <T> runCatchingCancellable(block: () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Throwable) {
+        Result.failure(failure)
+    }
+
 class MainActivity : ComponentActivity() {
     private fun installUpdateFile(file: File) {
         if (!file.exists()) {
@@ -148,7 +158,7 @@ class MainActivity : ComponentActivity() {
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return
         }
-        runCatching {
+        runCatchingCancellable {
             val contentUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
             val installIntent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(contentUri, "application/vnd.android.package-archive")
@@ -251,7 +261,7 @@ class MainActivity : ComponentActivity() {
             val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
             LaunchedEffect(Unit) {
                 val release = withContext(Dispatchers.IO) {
-                    runCatching {
+                    runCatchingCancellable {
                         val connection = (URL("https://api.github.com/repos/guibsilla-svg/CineVerse/releases?per_page=100").openConnection() as HttpURLConnection).apply {
                             connectTimeout = 15000
                             readTimeout = 20000
@@ -358,7 +368,7 @@ class MainActivity : ComponentActivity() {
             var waitingForSceneSelection by remember { mutableStateOf(false) }
             val heroImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { selectedUri ->
                 if (selectedUri != null) {
-                    runCatching {
+                    runCatchingCancellable {
                         contentResolver.takePersistableUriPermission(selectedUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                     pendingHeroUri = selectedUri
@@ -459,7 +469,7 @@ class MainActivity : ComponentActivity() {
                 val selected = detailItem
                 if (page == "Detalhes" && selected != null && apiKey.isNotBlank()) {
                     detailCast = emptyList(); detailCastLoading = true
-                    detailCast = runCatching { TmdbClient.cast(selected.id, selected.type, apiKey).take(10) }.getOrDefault(emptyList())
+                    detailCast = runCatchingCancellable { TmdbClient.cast(selected.id, selected.type, apiKey).take(10) }.getOrDefault(emptyList())
                     detailCastLoading = false
                 } else { detailCast = emptyList(); detailCastLoading = false }
             }
@@ -468,7 +478,7 @@ class MainActivity : ComponentActivity() {
                 detailRuntimeMinutes = null
                 if (page == "Detalhes" && selected != null && selected.type == "movie" && apiKey.isNotBlank()) {
                     detailRuntimeLoading = true
-                    detailRuntimeMinutes = runCatching {
+                    detailRuntimeMinutes = runCatchingCancellable {
                         TmdbClient.movieReleaseInfo(selected.id, apiKey).optInt("runtime", 0)
                     }.getOrNull()?.takeIf { it > 0 }
                     detailRuntimeLoading = false
@@ -482,7 +492,7 @@ class MainActivity : ComponentActivity() {
                 if (page == "Detalhes" && selected != null && apiKey.isNotBlank()) {
                     detailTrailer = null
                     detailTrailerLoading = true
-                    detailTrailer = runCatching { TmdbClient.trailer(selected.id, selected.type, apiKey) }.getOrNull()
+                    detailTrailer = runCatchingCancellable { TmdbClient.trailer(selected.id, selected.type, apiKey) }.getOrNull()
                     detailTrailerLoading = false
                 } else {
                     detailTrailer = null
@@ -571,7 +581,7 @@ class MainActivity : ComponentActivity() {
             var showIntelligenceResetDialog by remember { mutableStateOf(false) }
             val intelligenceFeedbackCandidates = remember(intelligenceFeedbackMeta) {
                 intelligenceFeedbackMeta.mapNotNull { raw ->
-                    runCatching {
+                    runCatchingCancellable {
                         val json = JSONObject(raw)
                         val genres = json.optJSONArray("genres") ?: JSONArray()
                         TmdbResult(
@@ -598,7 +608,7 @@ class MainActivity : ComponentActivity() {
                 prefs.edit().putStringSet("intelligence_feedback", updatedFeedback).apply()
 
                 val updatedMeta = intelligenceFeedbackMeta.filterNot { raw ->
-                    runCatching {
+                    runCatchingCancellable {
                         val json = JSONObject(raw)
                         "${json.optString("type")}:${json.optInt("id")}" == key
                     }.getOrDefault(false)
@@ -622,7 +632,7 @@ class MainActivity : ComponentActivity() {
                 }
                 // Keep local learning compact and deterministic on long-lived installations.
                 val boundedMeta = updatedMeta
-                    .sortedBy { raw -> runCatching { JSONObject(raw).optLong("updatedAt", 0L) }.getOrDefault(0L) }
+                    .sortedBy { raw -> runCatchingCancellable { JSONObject(raw).optLong("updatedAt", 0L) }.getOrDefault(0L) }
                     .takeLast(300)
                     .toSet()
                 intelligenceFeedbackMeta = boundedMeta
@@ -641,7 +651,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(apiKey, tmdbItemCount) {
                 if (apiKey.isNotBlank()) {
                     all.filter { it.tmdbId != null && it.tmdbVoteAverage <= 0.0 }.forEach { media ->
-                        runCatching {
+                        runCatchingCancellable {
                             val score = TmdbClient.rating(media.tmdbId!!, media.mediaType, apiKey)
                             if (score > 0.0) dao.update(media.copy(tmdbVoteAverage = score))
                         }
@@ -736,7 +746,7 @@ class MainActivity : ComponentActivity() {
                         val topTvGenres = CineVersoIntelligence.buildProfile(
                             all.filter { it.mediaType == "tv" }, favorites
                         ).genreWeights.entries.sortedByDescending { it.value }.take(3).map { it.key }
-                        runCatching {
+                        runCatchingCancellable {
                             val tasteSources = all.asSequence()
                                 .filter { it.tmdbId != null && (it.status == "WATCHED" || it.personalRating >= 7 || it.rating >= 4 || it.id.toString() in favorites) }
                                 .sortedByDescending { maxOf(it.personalRating, it.rating * 2, if (it.id.toString() in favorites) 8 else 0) }
@@ -749,7 +759,7 @@ class MainActivity : ComponentActivity() {
                                         metadataSemaphore.withPermit {
                                             val cacheKey = "intelligence_meta_${media.mediaType}_${media.tmdbId}"
                                             val cached = prefs.getString(cacheKey, null)
-                                            val value = if (cached != null) runCatching {
+                                            val value = if (cached != null) runCatchingCancellable {
                                                 val json = JSONObject(cached)
                                                 TmdbIntelligenceMetadata(
                                                     json.optString("language"),
@@ -757,7 +767,7 @@ class MainActivity : ComponentActivity() {
                                                     json.optJSONArray("cast")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty(),
                                                     json.optJSONArray("directors")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty()
                                                 )
-                                            }.getOrNull() else runCatching {
+                                            }.getOrNull() else runCatchingCancellable {
                                                 val fetched = TmdbClient.intelligenceMetadata(media.tmdbId!!, media.mediaType, apiKey)
                                                 val json = JSONObject().put("language", fetched.language)
                                                     .put("countries", JSONArray(fetched.countries))
@@ -837,7 +847,7 @@ class MainActivity : ComponentActivity() {
                     // local cache make the Home screen look permanently unchanged.
                     val cacheValid = false
 
-                    fun decodeCache(json: String?): List<TmdbResult> = runCatching {
+                    fun decodeCache(json: String?): List<TmdbResult> = runCatchingCancellable {
                         val array = JSONArray(json ?: "[]")
                         (0 until array.length()).mapNotNull { index ->
                             val item = array.optJSONObject(index) ?: return@mapNotNull null
@@ -859,11 +869,11 @@ class MainActivity : ComponentActivity() {
                         recommendedShows = decodeCache(cachedShows)
                     } else {
                         // Keep the previous rows visible while refreshing to avoid a blank flash.
-                        val movieResult = runCatching {
+                        val movieResult = runCatchingCancellable {
                             val trending = TmdbClient.trendingMovies(apiKey).filter { it.posterPath != null }
                             if (trending.isNotEmpty()) trending else TmdbClient.popularMovies(apiKey).filter { it.posterPath != null }
                         }
-                        val showResult = runCatching {
+                        val showResult = runCatchingCancellable {
                             val trending = TmdbClient.trendingShows(apiKey).filter { it.posterPath != null }
                             if (trending.isNotEmpty()) trending else TmdbClient.popularShows(apiKey).filter { it.posterPath != null }
                         }
@@ -925,7 +935,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         exploreLoading = true
                         exploreError = ""
-                        runCatching { TmdbClient.search(exploreQuery.trim(), apiKey).filter { it.type == exploreType && it.posterPath != null && yearMatches(it.year, exploreYearPeriod) } }
+                        runCatchingCancellable { TmdbClient.search(exploreQuery.trim(), apiKey).filter { it.type == exploreType && it.posterPath != null && yearMatches(it.year, exploreYearPeriod) } }
                             .onSuccess { items -> exploreResults = items; exploreCanLoadMore = false; explorePage = 1; exploreSearchLoadedKey = searchKey }
                             .onFailure { exploreError = it.message ?: "Não foi possível pesquisar os títulos." }
                         exploreLoading = false
@@ -939,7 +949,7 @@ class MainActivity : ComponentActivity() {
                     else {
                         exploreFranchisesLoading = true
                         exploreError = ""
-                        runCatching { TmdbClient.discoverFranchises(1, apiKey) }
+                        runCatchingCancellable { TmdbClient.discoverFranchises(1, apiKey) }
                             .onSuccess { result ->
                                 exploreFranchises = result.franchises
                                 exploreFranchisePage = result.page
@@ -957,7 +967,7 @@ class MainActivity : ComponentActivity() {
                     else {
                         exploreLoading = true
                         val genreId = if (exploreGenre == "Todos") null else exploreGenres(exploreType).firstOrNull { it.first == exploreGenre }?.second
-                        runCatching { TmdbClient.catalog(exploreType, exploreCategory, 1, genreId, apiKey, exploreYearPeriod).filter { it.posterPath != null } }
+                        runCatchingCancellable { TmdbClient.catalog(exploreType, exploreCategory, 1, genreId, apiKey, exploreYearPeriod).filter { it.posterPath != null } }
                             .onSuccess { items -> exploreResults = items; exploreCanLoadMore = items.size >= 20; exploreCatalogLoadedKey = catalogKey }
                             .onFailure { exploreError = it.message ?: "Não foi possível carregar o catálogo." }
                         exploreLoading = false
@@ -1122,7 +1132,7 @@ class MainActivity : ComponentActivity() {
                                                                         exploreFranchisesLoading = true
                                                                         exploreError = ""
                                                                         val nextPage = exploreFranchisePage + 1
-                                                                        runCatching { TmdbClient.discoverFranchises(nextPage, apiKey) }
+                                                                        runCatchingCancellable { TmdbClient.discoverFranchises(nextPage, apiKey) }
                                                                             .onSuccess { result ->
                                                                                 exploreFranchises = (exploreFranchises + result.franchises).distinctBy { it.id }
                                                                                 exploreFranchisePage = result.page
@@ -1186,7 +1196,7 @@ class MainActivity : ComponentActivity() {
                                                             navigateTo("Detalhes")
                                                             if (item.type == "tv" && apiKey.isNotBlank()) lifecycleScope.launch {
                                                                 detailLoading = true
-                                                                val imported = runCatching { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
+                                                                val imported = runCatchingCancellable { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
                                                                 val savedProgress = dao.findByTmdbId(item.id, "tv")?.seasonProgress.orEmpty()
                                                                 detailSeasons = mergeSavedSeasonProgress(imported, savedProgress)
                                                                 detailLoading = false
@@ -1197,7 +1207,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             }
                                             if (exploreCanLoadMore) item {
-                                                OutlinedButton(onClick = { if (!exploreLoading) lifecycleScope.launch { exploreLoading = true; val nextPage = explorePage + 1; val genreId = if (exploreGenre == "Todos") null else exploreGenres(exploreType).firstOrNull { it.first == exploreGenre }?.second; runCatching { TmdbClient.catalog(exploreType, exploreCategory, nextPage, genreId, apiKey, exploreYearPeriod).filter { it.posterPath != null } }.onSuccess { items -> val filteredItems = items.filter { yearMatches(it.year, exploreYearPeriod) }; val newItems = filteredItems.filter { candidate -> exploreResults.none { it.id == candidate.id && it.type == candidate.type } }; exploreResults = exploreResults + newItems; explorePage = nextPage; exploreCanLoadMore = items.size >= 20 }.onFailure { exploreError = it.message ?: "Falha ao carregar mais títulos." }; exploreLoading = false } }, modifier = Modifier.fillMaxWidth(), enabled = !exploreLoading) { if (exploreLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Carregar mais títulos") }
+                                                OutlinedButton(onClick = { if (!exploreLoading) lifecycleScope.launch { exploreLoading = true; val nextPage = explorePage + 1; val genreId = if (exploreGenre == "Todos") null else exploreGenres(exploreType).firstOrNull { it.first == exploreGenre }?.second; runCatchingCancellable { TmdbClient.catalog(exploreType, exploreCategory, nextPage, genreId, apiKey, exploreYearPeriod).filter { it.posterPath != null } }.onSuccess { items -> val filteredItems = items.filter { yearMatches(it.year, exploreYearPeriod) }; val newItems = filteredItems.filter { candidate -> exploreResults.none { it.id == candidate.id && it.type == candidate.type } }; exploreResults = exploreResults + newItems; explorePage = nextPage; exploreCanLoadMore = items.size >= 20 }.onFailure { exploreError = it.message ?: "Falha ao carregar mais títulos." }; exploreLoading = false } }, modifier = Modifier.fillMaxWidth(), enabled = !exploreLoading) { if (exploreLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Carregar mais títulos") }
                                             }
                                             if (exploreError.isNotBlank()) item { Text(exploreError, color = Color(0xFFFF8A8A), fontSize = 11.sp) }
                                         }
@@ -1236,7 +1246,7 @@ class MainActivity : ComponentActivity() {
                                             navigateTo("Detalhes")
                                             if (item.type == "tv" && apiKey.isNotBlank()) lifecycleScope.launch {
                                                 detailLoading = true
-                                                val imported = runCatching { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
+                                                val imported = runCatchingCancellable { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
                                                 val savedProgress = dao.findByTmdbId(item.id, "tv")?.seasonProgress.orEmpty()
                                                 detailSeasons = mergeSavedSeasonProgress(imported, savedProgress)
                                                 detailLoading = false
@@ -1404,7 +1414,7 @@ class MainActivity : ComponentActivity() {
                                                                 var media = existing ?: selectedTitle.toMediaItem()
                                                                 if (selectedTitle.type == "tv" && newStatus == "WATCHED") {
                                                                     if (media.seasonProgress.isBlank() && apiKey.isNotBlank()) {
-                                                                        val imported = runCatching { TmdbClient.seriesSeasons(selectedTitle.id, apiKey) }.getOrDefault("[]")
+                                                                        val imported = runCatchingCancellable { TmdbClient.seriesSeasons(selectedTitle.id, apiKey) }.getOrDefault("[]")
                                                                         val seasons = JSONArray(imported)
                                                                         var episodes = 0
                                                                         for (i in 0 until seasons.length()) episodes += seasons.optJSONObject(i)?.optInt("episodes", 0) ?: 0
@@ -1451,7 +1461,7 @@ class MainActivity : ComponentActivity() {
                                                         lifecycleScope.launch {
                                                             var media = selectedTitle.toMediaItem()
                                                             if (selectedTitle.type == "tv" && media.seasonProgress.isBlank() && apiKey.isNotBlank()) {
-                                                                val imported = runCatching { TmdbClient.seriesSeasons(selectedTitle.id, apiKey) }.getOrDefault("[]")
+                                                                val imported = runCatchingCancellable { TmdbClient.seriesSeasons(selectedTitle.id, apiKey) }.getOrDefault("[]")
                                                                 val seasons = JSONArray(imported)
                                                                 var episodes = 0
                                                                 for (i in 0 until seasons.length()) episodes += seasons.optJSONObject(i)?.optInt("episodes", 0) ?: 0
@@ -2072,8 +2082,8 @@ class MainActivity : ComponentActivity() {
                                                 navigateTo("Detalhes")
                                                 if (media.mediaType == "tv" && apiKey.isNotBlank()) lifecycleScope.launch {
                                                     detailLoading = true
-                                                    val imported = runCatching { TmdbClient.seriesSeasons(media.tmdbId ?: 0, apiKey) }.getOrDefault("[]")
-                                                    val saved = runCatching { JSONArray(media.seasonProgress) }.getOrNull()
+                                                    val imported = runCatchingCancellable { TmdbClient.seriesSeasons(media.tmdbId ?: 0, apiKey) }.getOrDefault("[]")
+                                                    val saved = runCatchingCancellable { JSONArray(media.seasonProgress) }.getOrNull()
                                                     val fresh = JSONArray(imported)
                                                     if (saved != null) {
                                                         for (i in 0 until fresh.length()) {
@@ -2237,7 +2247,7 @@ class MainActivity : ComponentActivity() {
                                             updateMessage = "Verificando a versão mais recente..."
                                             lifecycleScope.launch {
                                                 val result = withContext(Dispatchers.IO) {
-                                                    runCatching {
+                                                    runCatchingCancellable {
                                                         val connection = (URL("https://api.github.com/repos/guibsilla-svg/CineVerse/releases?per_page=100").openConnection() as HttpURLConnection).apply {
                                                             connectTimeout = 15000
                                                             readTimeout = 15000
@@ -2397,7 +2407,7 @@ class MainActivity : ComponentActivity() {
                                                 navigateTo("Detalhes")
                                                 if (item.type == "tv" && apiKey.isNotBlank()) lifecycleScope.launch {
                                                     detailLoading = true
-                                                    val imported = runCatching { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
+                                                    val imported = runCatchingCancellable { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
                                                     val savedProgress = dao.findByTmdbId(item.id, "tv")?.seasonProgress.orEmpty()
                                                     detailSeasons = mergeSavedSeasonProgress(imported, savedProgress)
                                                     detailLoading = false
@@ -2419,7 +2429,7 @@ class MainActivity : ComponentActivity() {
                                                 navigateTo("Detalhes")
                                                 if (item.type == "tv" && apiKey.isNotBlank()) lifecycleScope.launch {
                                                     detailLoading = true
-                                                    val imported = runCatching { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
+                                                    val imported = runCatchingCancellable { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
                                                     val savedProgress = dao.findByTmdbId(item.id, "tv")?.seasonProgress.orEmpty()
                                                     detailSeasons = mergeSavedSeasonProgress(imported, savedProgress)
                                                     detailLoading = false
@@ -2657,7 +2667,7 @@ class MainActivity : ComponentActivity() {
                                     navigateTo("Detalhes")
                                     if (picked.type == "tv" && apiKey.isNotBlank()) lifecycleScope.launch {
                                         detailLoading = true
-                                        val imported = runCatching { TmdbClient.seriesSeasons(picked.id, apiKey) }.getOrDefault("[]")
+                                        val imported = runCatchingCancellable { TmdbClient.seriesSeasons(picked.id, apiKey) }.getOrDefault("[]")
                                         val savedProgress = dao.findByTmdbId(picked.id, "tv")?.seasonProgress.orEmpty()
                                         detailSeasons = mergeSavedSeasonProgress(imported, savedProgress)
                                         detailLoading = false
