@@ -660,7 +660,13 @@ class MainActivity : ComponentActivity() {
                         pendingMovies.map { media ->
                             async {
                                 val franchise = semaphore.withPermit {
-                                    runCatching { TmdbClient.franchiseForMovie(media.tmdbId!!, apiKey) }.getOrNull()
+                                    try {
+                                        TmdbClient.franchiseForMovie(media.tmdbId!!, apiKey)
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        null
+                                    }
                                 }
                                 if (franchise != null && franchise.id > 0) {
                                     dao.update(media.copy(franchiseId = franchise.id, franchiseName = franchise.name))
@@ -673,7 +679,13 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(page, apiKey, franchiseIdsKey) {
                 if (page == "Franquias" && apiKey.isNotBlank()) {
                     val loadedCollections = franchiseIds.mapNotNull { id ->
-                        runCatching { TmdbClient.franchiseCollection(id, apiKey) }.getOrNull()
+                        try {
+                            TmdbClient.franchiseCollection(id, apiKey)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            null
+                        }
                     }
                     franchiseCollections = loadedCollections
                 } else if (page != "Franquias") franchiseCollections = emptyList()
@@ -690,7 +702,13 @@ class MainActivity : ComponentActivity() {
                             missingIds.map { id ->
                                 async {
                                     semaphore.withPermit {
-                                        runCatching { TmdbClient.franchiseCollection(id, apiKey) }.getOrNull()
+                                        try {
+                                            TmdbClient.franchiseCollection(id, apiKey)
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            null
+                                        }
                                     }
                                 }
                             }.awaitAll().filterNotNull()
