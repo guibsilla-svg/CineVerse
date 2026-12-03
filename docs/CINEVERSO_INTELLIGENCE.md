@@ -121,3 +121,8 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 - A descoberta de séries utiliza o filtro unificado `with_people`, compatível com elenco, direção e criadores.
 - A remoção progressiva dos filtros pessoais também reconhece `with_people`, preservando o relaxamento gradual da consulta.
 - Os parâmetros foram extraídos para uma função pura e receberam testes unitários separados para filmes e séries.
+
+### Etapa 14 — Fallback correto e controle de concorrência das franquias
+- O fallback amplo da descoberta remove todos os filtros pessoais, inclusive `with_people` nas séries, mantendo apenas o gênero quando aplicável.
+- Teste de regressão verifica que a consulta ampla de séries não conserva filtros de pessoas, idioma ou país.
+- A descoberta de franquias limita a quatro consultas simultâneas ao buscar detalhes de filmes e coleções oficiais no TMDB, reduzindo picos de concorrência sem alterar a identificação oficial por coleção.
