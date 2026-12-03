@@ -126,3 +126,9 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 - O fallback amplo da descoberta remove todos os filtros pessoais, inclusive `with_people` nas séries, mantendo apenas o gênero quando aplicável.
 - Teste de regressão verifica que a consulta ampla de séries não conserva filtros de pessoas, idioma ou país.
 - A descoberta de franquias limita a quatro consultas simultâneas ao buscar detalhes de filmes e coleções oficiais no TMDB, reduzindo picos de concorrência sem alterar a identificação oficial por coleção.
+
+
+### Etapa 15 — Cancelamento seguro nas consultas de franquias
+- As consultas limitadas pelo semáforo preservam o cancelamento estruturado das coroutines.
+- Falhas comuns de rede continuam isoladas por consulta, mas `CancellationException` é propagada para interromper corretamente o trabalho cancelado.
+- O semáforo é liberado em `finally`, inclusive em cancelamentos e falhas.
