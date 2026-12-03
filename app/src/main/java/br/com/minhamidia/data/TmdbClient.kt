@@ -37,6 +37,16 @@ data class TmdbResult(
 }
 
 data class TmdbTrailer(val key: String, val name: String, val language: String)
+
+private suspend inline fun <T> suspendRunCatchingCancellable(crossinline block: suspend () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        Result.failure(failure)
+    }
+
 data class TmdbFranchise(val id: Int, val name: String, val overview: String, val parts: List<TmdbResult>, val posterPath: String? = null, val backdropPath: String? = null)
 data class TmdbFranchisePage(val franchises: List<TmdbFranchise>, val page: Int, val totalPages: Int)
 data class TmdbCastMember(val id: Int, val name: String, val character: String, val profilePath: String?)
@@ -227,7 +237,7 @@ object TmdbClient {
             ?: backdropCandidates.firstOrNull()?.first
         // For series, collect episode stills from multiple real seasons. Never fall back
         // to series backdrops, posters, banners or logos for the three scene screenshots.
-        val episodeStills: List<String> = if (type == "tv") runCatching<List<String>> {
+        val episodeStills: List<String> = if (type == "tv") suspendRunCatchingCancellable<List<String>> {
             val seasons = details.optJSONArray("seasons")
             val seasonNumbers: List<Int> = seasons?.let { array ->
                 (0 until array.length()).mapNotNull { array.optJSONObject(it)?.optInt("season_number") }
@@ -250,7 +260,7 @@ object TmdbClient {
         // are not treated as verified screenshots; movie frames come from the dedicated
         // image-search provider in ShareCard.
         val stillPaths = if (type == "tv") episodeStills else emptyList()
-        val fanart = runCatching { FanartClient.artwork(id, type) }.getOrNull()
+        val fanart = suspendRunCatchingCancellable { FanartClient.artwork(id, type) }.getOrNull()
         return TmdbShareCardDetails(
             leadActor, genres, backdropPath, stillPaths,
             localizedTitle = details.optString(if (type == "tv") "name" else "title").ifBlank { details.optString(if (type == "tv") "original_name" else "original_title") },
@@ -552,7 +562,7 @@ object TmdbClient {
             for (i in 0 until seasons.length()) {
                 val season = seasons.optJSONObject(i) ?: continue
                 val number = season.optInt("season_number")
-                val episodeResults = runCatching {
+                val episodeResults = suspendRunCatchingCancellable {
                     requestObject("/tv/$id/season/$number", credential, mapOf("language" to "pt-BR"))
                         .optJSONArray("episodes") ?: org.json.JSONArray()
                 }.getOrDefault(org.json.JSONArray())
