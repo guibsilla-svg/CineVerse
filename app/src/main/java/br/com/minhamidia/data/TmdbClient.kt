@@ -309,10 +309,14 @@ object TmdbClient {
             async<Int?> {
                 lookupSemaphore.acquire()
                 try {
-                    runCatching {
+                    try {
                         requestObject("/movie/$movieId", credential, mapOf("language" to "pt-BR"))
                             .optJSONObject("belongs_to_collection")?.optInt("id")?.takeIf { it > 0 }
-                    }.getOrNull()
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
                 } finally {
                     lookupSemaphore.release()
                 }
@@ -322,7 +326,13 @@ object TmdbClient {
             async<TmdbFranchise?> {
                 lookupSemaphore.acquire()
                 try {
-                    runCatching { franchiseCollection(collectionId, credential) }.getOrNull()
+                    try {
+                        franchiseCollection(collectionId, credential)
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
                 } finally {
                     lookupSemaphore.release()
                 }
