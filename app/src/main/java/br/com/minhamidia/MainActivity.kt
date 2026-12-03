@@ -217,6 +217,9 @@ class MainActivity : ComponentActivity() {
                     installUpdateFile(destination)
                     installed = true
                     break
+                } catch (cancelled: CancellationException) {
+                    destination.delete()
+                    throw cancelled
                 } catch (error: Exception) {
                     lastError = error.message ?: error.javaClass.simpleName
                     destination.delete()
