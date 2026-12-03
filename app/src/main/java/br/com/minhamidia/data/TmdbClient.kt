@@ -302,16 +302,25 @@ object TmdbClient {
                 array.optJSONObject(index)?.optInt("id")?.takeIf { it > 0 }
             }
         }.orEmpty()
-        val collectionIds = movieIds.map { movieId ->
+        // Bound detail and collection lookups to avoid bursts of parallel requests
+        // when a popular catalog page contains many standalone movies.
+        val lookupSemaphore = kotlinx.coroutines.sync.Semaphore(4)
+        val collectionIds = movieIds.distinct().map { movieId ->
             async {
-                runCatching {
-                    requestObject("/movie/$movieId", credential, mapOf("language" to "pt-BR"))
-                        .optJSONObject("belongs_to_collection")?.optInt("id")?.takeIf { it > 0 }
-                }.getOrNull()
+                lookupSemaphore.withPermit {
+                    runCatching {
+                        requestObject("/movie/$movieId", credential, mapOf("language" to "pt-BR"))
+                            .optJSONObject("belongs_to_collection")?.optInt("id")?.takeIf { it > 0 }
+                    }.getOrNull()
+                }
             }
         }.awaitAll().filterNotNull().distinct()
         val franchises = collectionIds.map { collectionId ->
-            async { runCatching { franchiseCollection(collectionId, credential) }.getOrNull() }
+            async {
+                lookupSemaphore.withPermit {
+                    runCatching { franchiseCollection(collectionId, credential) }.getOrNull()
+                }
+            }
         }.awaitAll().filterNotNull()
             .filter { it.parts.isNotEmpty() }
             .sortedBy { it.name.lowercase(java.util.Locale.ROOT) }
