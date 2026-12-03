@@ -306,19 +306,25 @@ object TmdbClient {
         // when a popular catalog page contains many standalone movies.
         val lookupSemaphore = kotlinx.coroutines.sync.Semaphore(4)
         val collectionIds = movieIds.distinct().map { movieId ->
-            async {
-                lookupSemaphore.withPermit {
+            async<Int?> {
+                lookupSemaphore.acquire()
+                try {
                     runCatching {
                         requestObject("/movie/$movieId", credential, mapOf("language" to "pt-BR"))
                             .optJSONObject("belongs_to_collection")?.optInt("id")?.takeIf { it > 0 }
                     }.getOrNull()
+                } finally {
+                    lookupSemaphore.release()
                 }
             }
         }.awaitAll().filterNotNull().distinct()
         val franchises = collectionIds.map { collectionId ->
-            async {
-                lookupSemaphore.withPermit {
+            async<TmdbFranchise?> {
+                lookupSemaphore.acquire()
+                try {
                     runCatching { franchiseCollection(collectionId, credential) }.getOrNull()
+                } finally {
+                    lookupSemaphore.release()
                 }
             }
         }.awaitAll().filterNotNull()
