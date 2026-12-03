@@ -43,6 +43,27 @@ class CineVersoIntelligenceTest {
     }
 
     @Test
+    fun genreOnlyFallbackRemovesEveryPersonalMetadataFilterIncludingTvPeople() {
+        val params = TmdbClient.intelligenceDiscoverParameters(
+            type = "tv",
+            genreIds = listOf(18),
+            languages = listOf("pt"),
+            countries = listOf("BR"),
+            castIds = listOf(10, 11),
+            directorIds = listOf(12)
+        )
+
+        val relaxed = TmdbClient.intelligenceGenreOnlyParameters(params)
+
+        assertEquals("18", relaxed["with_genres"])
+        assertTrue("with_original_language" !in relaxed)
+        assertTrue("with_origin_country" !in relaxed)
+        assertTrue("with_people" !in relaxed)
+        assertTrue("with_cast" !in relaxed)
+        assertTrue("with_crew" !in relaxed)
+    }
+
+    @Test
     fun matchingGenreRanksAboveUnrelatedGenre() {
         val saved = MediaItem(
             id = 1,
