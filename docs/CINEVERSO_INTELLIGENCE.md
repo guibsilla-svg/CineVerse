@@ -145,3 +145,10 @@ Os títulos já existentes na coleção são removidos dos resultados. Filmes e 
 - Aplicado aos pontos de consulta TMDB e tratamento de resultados em MainActivity, incluindo detalhes, trailers, temporadas, catálogo, descoberta, metadados e recomendações.
 - Falhas comuns continuam convertidas em `Result.failure` e seguem o fluxo visual já existente; cancelamentos não são convertidos em erros recuperáveis.
 - O helper preserva a semântica de sucesso/falha sem alterar dados Room, preferências, status, progresso ou Minha Lista.
+
+
+### Etapa 18 — Entrada contextual do Intelligence na Home
+- Adicionado um cartão de acesso direto ao Intelligence na tela inicial, antes da roleta.
+- O cartão apresenta contagens locais de títulos assistidos e avaliados quando disponíveis; sem sinais suficientes, explica de forma breve como o perfil aprende.
+- Toque navega diretamente para a tela Intelligence sem chamadas TMDB adicionais, alterações de dados ou mudanças no fluxo da Minha Lista.
+- A integração é somente de apresentação e reutiliza o perfil local já calculado em memória.
