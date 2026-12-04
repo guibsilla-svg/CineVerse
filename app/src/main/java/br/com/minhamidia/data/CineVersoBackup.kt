@@ -2,6 +2,7 @@ package br.com.minhamidia.data
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
 
 data class CineVersoBackupData(
     val items: List<MediaItem>,
@@ -26,9 +27,7 @@ object CineVersoBackup {
         homeOrder: String,
         featuredTitle: String
     ): String {
-        val root = JSONObject()
-            .put("format", FORMAT)
-            .put("schemaVersion", VERSION)
+        val payload = JSONObject()
             .put("createdAt", System.currentTimeMillis())
             .put("items", JSONArray().apply { items.forEach { put(it.toJson()) } })
             .put("preferences", JSONObject()
@@ -38,6 +37,11 @@ object CineVersoBackup {
                 .put("intelligenceFeedbackMeta", JSONArray(intelligenceFeedbackMeta.sorted()))
                 .put("homeOrder", homeOrder)
                 .put("featuredTitle", featuredTitle))
+        val root = JSONObject()
+            .put("format", FORMAT)
+            .put("schemaVersion", VERSION)
+            .put("sha256", sha256(payload.toString()))
+            .put("payload", payload)
         return root.toString(2)
     }
 
@@ -47,13 +51,15 @@ object CineVersoBackup {
         require(root.optString("format") == FORMAT) { "Este arquivo não é um backup do CineVerso." }
         val version = root.optInt("schemaVersion", -1)
         require(version in 1..VERSION) { "Versão de backup incompatível: $version." }
-        val array = root.optJSONArray("items") ?: throw IllegalArgumentException("Backup sem coleção.")
+        val payload = root.optJSONObject("payload") ?: throw IllegalArgumentException("Conteúdo do backup ausente.")
+        require(root.optString("sha256") == sha256(payload.toString())) { "A integridade do backup não confere. O arquivo pode estar corrompido." }
+        val array = payload.optJSONArray("items") ?: throw IllegalArgumentException("Backup sem coleção.")
         require(array.length() <= 100_000) { "O backup contém registros demais." }
         val items = (0 until array.length()).map { index ->
             val json = array.optJSONObject(index) ?: throw IllegalArgumentException("Registro inválido na posição $index.")
             json.toMediaItem()
         }
-        val prefs = root.optJSONObject("preferences") ?: JSONObject()
+        val prefs = payload.optJSONObject("preferences") ?: JSONObject()
         return CineVersoBackupData(
             items = items,
             favorites = prefs.stringSet("favorites"),
@@ -63,6 +69,11 @@ object CineVersoBackup {
             homeOrder = prefs.optString("homeOrder").takeIf { it.isNotBlank() },
             featuredTitle = prefs.optString("featuredTitle").takeIf { it.isNotBlank() }
         )
+    }
+
+    private fun sha256(value: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { byte -> "%02x".format(byte) }
     }
 
     private fun JSONObject.stringSet(key: String): Set<String> {
