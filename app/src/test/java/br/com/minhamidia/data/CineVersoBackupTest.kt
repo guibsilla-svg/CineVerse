@@ -48,7 +48,7 @@ class CineVersoBackupTest {
             intelligenceFeedbackMeta = emptySet(),
             homeOrder = "Padrão",
             featuredTitle = ""
-        ).replace("\"createdAt\":", "\"createdAt\":")
+        )
         val tampered = json.replace("\"items\": []", "\"items\": [{\"title\":\"Alterado\",\"mediaType\":\"movie\"}]")
 
         assertThrows(IllegalArgumentException::class.java) {
