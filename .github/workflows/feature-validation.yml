@@ -1,9 +1,9 @@
 name: CineVerso Feature Validation
-# Validates isolated UI fixes before merging.
+# Validates isolated UI fixes, local taste ranking and CineVerso Intelligence before merging.
 
 on:
   push:
-    branches: [ feature/franquias-notas-backup, fix/screen-flicker, fix/franchise-detection, feature/franchises-in-my-list, fix/franchise-navigation-and-suggestions, fix/global-back-navigation-scroll, fix/franchise-suggestions-speed-and-persistence, feature/franchise-status-and-navigation-cleanup, feature/infinite-franchise-discovery ]
+    branches: [ feature/franquias-notas-backup, fix/screen-flicker, fix/franchise-detection, feature/franchises-in-my-list, fix/franchise-navigation-and-suggestions, fix/global-back-navigation-scroll, fix/franchise-suggestions-speed-and-persistence, feature/franchise-status-and-navigation-cleanup, feature/infinite-franchise-discovery, feature/cineverso-intelligence ]
 
 permissions:
   contents: read
@@ -20,6 +20,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - name: Run Intelligence unit tests
+        run: gradle --no-daemon testDebugUnitTest
       - name: Compile Android debug APK
         run: gradle --no-daemon assembleDebug
       - name: Upload test APK

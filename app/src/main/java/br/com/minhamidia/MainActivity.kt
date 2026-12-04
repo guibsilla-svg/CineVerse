@@ -61,8 +61,10 @@ import androidx.lifecycle.lifecycleScope
 import br.com.minhamidia.data.AppDatabase
 import br.com.minhamidia.data.MediaItem
 import br.com.minhamidia.data.TmdbClient
+import br.com.minhamidia.data.TmdbIntelligenceMetadata
 import br.com.minhamidia.data.TmdbFranchise
 import br.com.minhamidia.data.TmdbResult
+import br.com.minhamidia.intelligence.CineVersoIntelligence
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -79,6 +81,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -100,7 +103,7 @@ private fun cinePalette(name: String): Triple<Color, Color, Color> = when (name)
 
 
 private fun markAllSeriesEpisodesWatched(progressJson: String): String {
-    val seasons = runCatching { JSONArray(progressJson) }.getOrElse { JSONArray() }
+    val seasons = runCatchingCancellable { JSONArray(progressJson) }.getOrElse { JSONArray() }
     for (i in 0 until seasons.length()) {
         val season = seasons.optJSONObject(i) ?: continue
         season.put("status", "WATCHED")
@@ -114,7 +117,7 @@ private fun markAllSeriesEpisodesWatched(progressJson: String): String {
 
 private fun mergeSavedSeasonProgress(importedJson: String, savedJson: String): String {
     val fresh = JSONArray(importedJson)
-    val saved = runCatching { JSONArray(savedJson) }.getOrNull() ?: return fresh.toString()
+    val saved = runCatchingCancellable { JSONArray(savedJson) }.getOrNull() ?: return fresh.toString()
     for (i in 0 until fresh.length()) {
         val season = fresh.optJSONObject(i) ?: continue
         val oldSeason = (0 until saved.length()).mapNotNull { saved.optJSONObject(it) }
@@ -132,6 +135,16 @@ private fun mergeSavedSeasonProgress(importedJson: String, savedJson: String): S
     return fresh.toString()
 }
 
+/** Like runCatching, but never converts coroutine cancellation into an ordinary failure. */
+private inline fun <T> runCatchingCancellable(block: () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Throwable) {
+        Result.failure(failure)
+    }
+
 class MainActivity : ComponentActivity() {
     private fun installUpdateFile(file: File) {
         if (!file.exists()) {
@@ -145,7 +158,7 @@ class MainActivity : ComponentActivity() {
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return
         }
-        runCatching {
+        runCatchingCancellable {
             val contentUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
             val installIntent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(contentUri, "application/vnd.android.package-archive")
@@ -204,6 +217,9 @@ class MainActivity : ComponentActivity() {
                     installUpdateFile(destination)
                     installed = true
                     break
+                } catch (cancelled: CancellationException) {
+                    destination.delete()
+                    throw cancelled
                 } catch (error: Exception) {
                     lastError = error.message ?: error.javaClass.simpleName
                     destination.delete()
@@ -248,7 +264,7 @@ class MainActivity : ComponentActivity() {
             val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
             LaunchedEffect(Unit) {
                 val release = withContext(Dispatchers.IO) {
-                    runCatching {
+                    runCatchingCancellable {
                         val connection = (URL("https://api.github.com/repos/guibsilla-svg/CineVerse/releases?per_page=100").openConnection() as HttpURLConnection).apply {
                             connectTimeout = 15000
                             readTimeout = 20000
@@ -355,7 +371,7 @@ class MainActivity : ComponentActivity() {
             var waitingForSceneSelection by remember { mutableStateOf(false) }
             val heroImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { selectedUri ->
                 if (selectedUri != null) {
-                    runCatching {
+                    runCatchingCancellable {
                         contentResolver.takePersistableUriPermission(selectedUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                     pendingHeroUri = selectedUri
@@ -456,7 +472,7 @@ class MainActivity : ComponentActivity() {
                 val selected = detailItem
                 if (page == "Detalhes" && selected != null && apiKey.isNotBlank()) {
                     detailCast = emptyList(); detailCastLoading = true
-                    detailCast = runCatching { TmdbClient.cast(selected.id, selected.type, apiKey).take(10) }.getOrDefault(emptyList())
+                    detailCast = runCatchingCancellable { TmdbClient.cast(selected.id, selected.type, apiKey).take(10) }.getOrDefault(emptyList())
                     detailCastLoading = false
                 } else { detailCast = emptyList(); detailCastLoading = false }
             }
@@ -465,7 +481,7 @@ class MainActivity : ComponentActivity() {
                 detailRuntimeMinutes = null
                 if (page == "Detalhes" && selected != null && selected.type == "movie" && apiKey.isNotBlank()) {
                     detailRuntimeLoading = true
-                    detailRuntimeMinutes = runCatching {
+                    detailRuntimeMinutes = runCatchingCancellable {
                         TmdbClient.movieReleaseInfo(selected.id, apiKey).optInt("runtime", 0)
                     }.getOrNull()?.takeIf { it > 0 }
                     detailRuntimeLoading = false
@@ -479,7 +495,7 @@ class MainActivity : ComponentActivity() {
                 if (page == "Detalhes" && selected != null && apiKey.isNotBlank()) {
                     detailTrailer = null
                     detailTrailerLoading = true
-                    detailTrailer = runCatching { TmdbClient.trailer(selected.id, selected.type, apiKey) }.getOrNull()
+                    detailTrailer = runCatchingCancellable { TmdbClient.trailer(selected.id, selected.type, apiKey) }.getOrNull()
                     detailTrailerLoading = false
                 } else {
                     detailTrailer = null
@@ -538,15 +554,107 @@ class MainActivity : ComponentActivity() {
                 .distinct()
                 .sorted()
                 .joinToString(",")
-            val tasteProfileKey = all.filter { it.rating >= 4 || favorites.contains(it.id.toString()) }
-                .joinToString("|") { "${it.id}:${it.mediaType}:${it.title}:${it.overview}:${it.genres}:${it.rating}" }
+            val tasteProfileKey = all.joinToString("|") { "${it.id}:${it.tmdbId}:${it.mediaType}:${it.status}:${it.title}:${it.overview}:${it.year}:${it.genres}:${it.rating}:${it.personalRating}" }
+            var intelligenceItems by remember { mutableStateOf(emptyList<br.com.minhamidia.intelligence.IntelligentRecommendation>()) }
+            var intelligenceMediaFilter by remember { mutableStateOf("Todos") }
+            var intelligenceAffinityOnly by remember { mutableStateOf(false) }
+            var intelligenceHighlyRatedOnly by remember { mutableStateOf(false) }
+            var intelligenceRecentOnly by remember { mutableStateOf(false) }
+            val visibleIntelligenceItems = remember(
+                intelligenceItems, intelligenceMediaFilter, intelligenceAffinityOnly,
+                intelligenceHighlyRatedOnly, intelligenceRecentOnly
+            ) {
+                intelligenceItems.filter { recommendation ->
+                    val item = recommendation.item
+                    val year = item.year.take(4).toIntOrNull() ?: 0
+                    (intelligenceMediaFilter == "Todos" ||
+                        (intelligenceMediaFilter == "Filmes" && item.type == "movie") ||
+                        (intelligenceMediaFilter == "Séries" && item.type == "tv")) &&
+                        (!intelligenceAffinityOnly || recommendation.personalized) &&
+                        (!intelligenceHighlyRatedOnly || item.tmdbVoteAverage >= 7.0) &&
+                        (!intelligenceRecentOnly || year >= 2020)
+                }
+            }
+            var intelligenceCandidates by remember { mutableStateOf(emptyList<TmdbResult>()) }
+            var intelligenceLoading by remember { mutableStateOf(false) }
+            var intelligenceError by remember { mutableStateOf("") }
+            var intelligenceRefreshToken by remember { mutableIntStateOf(0) }
+            var intelligenceFeedback by remember { mutableStateOf(prefs.getStringSet("intelligence_feedback", emptySet())?.toSet().orEmpty()) }
+            var intelligenceFeedbackMeta by remember { mutableStateOf(prefs.getStringSet("intelligence_feedback_meta", emptySet())?.toSet().orEmpty()) }
+            var showIntelligenceResetDialog by remember { mutableStateOf(false) }
+            val intelligenceFeedbackCandidates = remember(intelligenceFeedbackMeta) {
+                intelligenceFeedbackMeta.mapNotNull { raw ->
+                    runCatchingCancellable {
+                        val json = JSONObject(raw)
+                        val genres = json.optJSONArray("genres") ?: JSONArray()
+                        TmdbResult(
+                            id = json.optInt("id"),
+                            title = json.optString("title"),
+                            type = json.optString("type"),
+                            year = json.optString("year"),
+                            posterPath = json.optString("poster").takeIf { it.isNotBlank() },
+                            overview = json.optString("overview"),
+                            releaseDate = json.optString("releaseDate"),
+                            tmdbVoteAverage = json.optDouble("rating"),
+                            voteCount = json.optInt("voteCount"),
+                            popularity = json.optDouble("popularity"),
+                            genreIds = (0 until genres.length()).map { genres.optInt(it) }.filter { it > 0 }
+                        )
+                    }.getOrNull()?.takeIf { it.id > 0 && it.title.isNotBlank() }
+                }.distinctBy { "${it.type}:${it.id}" }
+            }
+            val updateIntelligenceFeedback: (TmdbResult, String) -> Unit = { item, value ->
+                val key = "${item.type}:${item.id}"
+                val updatedFeedback = intelligenceFeedback.filterNot { it.startsWith("$key=") }.toMutableSet()
+                if (value.isNotBlank()) updatedFeedback.add("$key=$value")
+                intelligenceFeedback = updatedFeedback
+                prefs.edit().putStringSet("intelligence_feedback", updatedFeedback).apply()
+
+                val updatedMeta = intelligenceFeedbackMeta.filterNot { raw ->
+                    runCatchingCancellable {
+                        val json = JSONObject(raw)
+                        "${json.optString("type")}:${json.optInt("id")}" == key
+                    }.getOrDefault(false)
+                }.toMutableSet()
+                if (value == "LIKE" || value == "DISLIKE") {
+                    val genres = JSONArray().apply { item.genreIds.distinct().forEach { put(it) } }
+                    val snapshot = JSONObject()
+                        .put("id", item.id)
+                        .put("type", item.type)
+                        .put("title", item.title)
+                        .put("year", item.year)
+                        .put("poster", item.posterPath ?: "")
+                        .put("overview", item.overview)
+                        .put("releaseDate", item.releaseDate)
+                        .put("rating", item.tmdbVoteAverage)
+                        .put("voteCount", item.voteCount)
+                        .put("popularity", item.popularity)
+                        .put("genres", genres)
+                        .put("updatedAt", System.currentTimeMillis())
+                    updatedMeta.add(snapshot.toString())
+                }
+                // Keep local learning compact and deterministic on long-lived installations.
+                val boundedMeta = updatedMeta
+                    .sortedBy { raw -> runCatchingCancellable { JSONObject(raw).optLong("updatedAt", 0L) }.getOrDefault(0L) }
+                    .takeLast(300)
+                    .toSet()
+                intelligenceFeedbackMeta = boundedMeta
+                prefs.edit().putStringSet("intelligence_feedback_meta", boundedMeta).apply()
+            }
+            val intelligenceFeedbackMap = remember(intelligenceFeedback) {
+                intelligenceFeedback.mapNotNull { entry ->
+                    val parts = entry.split("=")
+                    if (parts.size == 2) parts[0] to parts[1] else null
+                }.toMap()
+            }
+            val intelligenceProfile = remember(all, favorites) { CineVersoIntelligence.buildProfile(all, favorites) }
             LaunchedEffect(detailItem?.id, detailItem?.type, selectedPersonalRating) {
                 personalRatingInput = selectedPersonalRating
             }
             LaunchedEffect(apiKey, tmdbItemCount) {
                 if (apiKey.isNotBlank()) {
                     all.filter { it.tmdbId != null && it.tmdbVoteAverage <= 0.0 }.forEach { media ->
-                        runCatching {
+                        runCatchingCancellable {
                             val score = TmdbClient.rating(media.tmdbId!!, media.mediaType, apiKey)
                             if (score > 0.0) dao.update(media.copy(tmdbVoteAverage = score))
                         }
@@ -565,7 +673,13 @@ class MainActivity : ComponentActivity() {
                         pendingMovies.map { media ->
                             async {
                                 val franchise = semaphore.withPermit {
-                                    runCatching { TmdbClient.franchiseForMovie(media.tmdbId!!, apiKey) }.getOrNull()
+                                    try {
+                                        TmdbClient.franchiseForMovie(media.tmdbId!!, apiKey)
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        null
+                                    }
                                 }
                                 if (franchise != null && franchise.id > 0) {
                                     dao.update(media.copy(franchiseId = franchise.id, franchiseName = franchise.name))
@@ -578,7 +692,13 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(page, apiKey, franchiseIdsKey) {
                 if (page == "Franquias" && apiKey.isNotBlank()) {
                     val loadedCollections = franchiseIds.mapNotNull { id ->
-                        runCatching { TmdbClient.franchiseCollection(id, apiKey) }.getOrNull()
+                        try {
+                            TmdbClient.franchiseCollection(id, apiKey)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            null
+                        }
                     }
                     franchiseCollections = loadedCollections
                 } else if (page != "Franquias") franchiseCollections = emptyList()
@@ -595,7 +715,13 @@ class MainActivity : ComponentActivity() {
                             missingIds.map { id ->
                                 async {
                                     semaphore.withPermit {
-                                        runCatching { TmdbClient.franchiseCollection(id, apiKey) }.getOrNull()
+                                        try {
+                                            TmdbClient.franchiseCollection(id, apiKey)
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            null
+                                        }
                                     }
                                 }
                             }.awaitAll().filterNotNull()
@@ -605,6 +731,110 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            LaunchedEffect(page, apiKey, tasteProfileKey, favorites, intelligenceRefreshToken) {
+                if (page == "Intelligence") {
+                    if (apiKey.isBlank()) {
+                        intelligenceLoading = false
+                        intelligenceCandidates = emptyList()
+                        intelligenceItems = emptyList()
+                        intelligenceError = "Configure sua credencial TMDB em Mais > Config."
+                    } else {
+                        intelligenceLoading = true
+                        intelligenceError = ""
+                        // Movie and TV genre catalogs use different TMDB IDs for several categories.
+                        // Keep their filters separate to avoid cross-contaminating discovery.
+                        val topMovieGenres = CineVersoIntelligence.buildProfile(
+                            all.filter { it.mediaType == "movie" }, favorites
+                        ).genreWeights.entries.sortedByDescending { it.value }.take(3).map { it.key }
+                        val topTvGenres = CineVersoIntelligence.buildProfile(
+                            all.filter { it.mediaType == "tv" }, favorites
+                        ).genreWeights.entries.sortedByDescending { it.value }.take(3).map { it.key }
+                        runCatchingCancellable {
+                            val tasteSources = all.asSequence()
+                                .filter { it.tmdbId != null && (it.status == "WATCHED" || it.personalRating >= 7 || it.rating >= 4 || it.id.toString() in favorites) }
+                                .sortedByDescending { maxOf(it.personalRating, it.rating * 2, if (it.id.toString() in favorites) 8 else 0) }
+                                .take(6).toList()
+                            // Fetch the small taste sample concurrently, with a strict limit to keep TMDB responsive.
+                            val metadataSemaphore = kotlinx.coroutines.sync.Semaphore(3)
+                            val metadataByType = coroutineScope {
+                                tasteSources.map { media ->
+                                    async {
+                                        metadataSemaphore.withPermit {
+                                            val cacheKey = "intelligence_meta_${media.mediaType}_${media.tmdbId}"
+                                            val cached = prefs.getString(cacheKey, null)
+                                            val value = if (cached != null) runCatchingCancellable {
+                                                val json = JSONObject(cached)
+                                                TmdbIntelligenceMetadata(
+                                                    json.optString("language"),
+                                                    json.optJSONArray("countries")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty(),
+                                                    json.optJSONArray("cast")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty(),
+                                                    json.optJSONArray("directors")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty()
+                                                )
+                                            }.getOrNull() else runCatchingCancellable {
+                                                val fetched = TmdbClient.intelligenceMetadata(media.tmdbId!!, media.mediaType, apiKey)
+                                                val json = JSONObject().put("language", fetched.language)
+                                                    .put("countries", JSONArray(fetched.countries))
+                                                    .put("cast", JSONArray(fetched.castIds))
+                                                    .put("directors", JSONArray(fetched.directorIds))
+                                                prefs.edit().putString(cacheKey, json.toString()).apply()
+                                                fetched
+                                            }.getOrElse { error ->
+                                                if (error is CancellationException) throw error
+                                                null
+                                            }
+                                            value?.let { media.mediaType to it }
+                                        }
+                                    }
+                                }.awaitAll().filterNotNull().groupBy({ it.first }, { it.second })
+                            }
+                            val types = listOf("movie", "tv")
+                            val pools = coroutineScope {
+                                types.map { type ->
+                                    async {
+                                        val typeMetadata = metadataByType[type].orEmpty()
+                                        val languages = typeMetadata.map { it.language }.filter { it.length == 2 }
+                                            .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(2).map { it.key }
+                                        val countries = typeMetadata.flatMap { it.countries }.groupingBy { it }.eachCount()
+                                            .entries.sortedByDescending { it.value }.take(2).map { it.key }
+                                        val castIds = typeMetadata.flatMap { it.castIds }.groupingBy { it }.eachCount()
+                                            .entries.sortedByDescending { it.value }.take(5).map { it.key }
+                                        val directorIds = typeMetadata.flatMap { it.directorIds }.groupingBy { it }.eachCount()
+                                            .entries.sortedByDescending { it.value }.take(3).map { it.key }
+                                        TmdbClient.discoverIntelligence(
+                                            type, if (type == "tv") topTvGenres else topMovieGenres,
+                                            languages, countries, castIds, directorIds, apiKey
+                                        )
+                                    }
+                                }.awaitAll().flatten()
+                            }
+                            // Blend trends when personalized discovery is sparse, so one restrictive TMDB filter
+                            // cannot leave the Intelligence screen with only a handful of suggestions.
+                            val candidates = if (pools.size < 12) {
+                                val trending = coroutineScope {
+                                    listOf(async { TmdbClient.trendingMovies(apiKey) }, async { TmdbClient.trendingShows(apiKey) })
+                                        .awaitAll().flatten()
+                                }
+                                (pools + trending)
+                            } else pools
+                            candidates.distinctBy { "${it.type}:${it.id}" }
+                        }.onSuccess { intelligenceCandidates = it }
+                            .onFailure { error ->
+                                if (error is CancellationException) throw error
+                                intelligenceError = error.message ?: "Não foi possível montar suas recomendações."
+                            }
+                        intelligenceLoading = false
+                    }
+                }
+            }
+            // Feedback changes only rerank the cached candidate pool; they do not
+            // repeat metadata and discovery requests to TMDB.
+            LaunchedEffect(intelligenceCandidates, all, favorites, intelligenceFeedback, intelligenceFeedbackCandidates) {
+                val profile = CineVersoIntelligence.buildProfile(all, favorites)
+                intelligenceItems = CineVersoIntelligence.rank(
+                    intelligenceCandidates, all, profile, 40, intelligenceFeedbackMap,
+                    intelligenceFeedbackCandidates
+                )
+            }
             LaunchedEffect(apiKey, tasteProfileKey, favorites, homeOrder) {
                 if (apiKey.isNotBlank()) {
                     recommendationsLoading = true
@@ -620,7 +850,7 @@ class MainActivity : ComponentActivity() {
                     // local cache make the Home screen look permanently unchanged.
                     val cacheValid = false
 
-                    fun decodeCache(json: String?): List<TmdbResult> = runCatching {
+                    fun decodeCache(json: String?): List<TmdbResult> = runCatchingCancellable {
                         val array = JSONArray(json ?: "[]")
                         (0 until array.length()).mapNotNull { index ->
                             val item = array.optJSONObject(index) ?: return@mapNotNull null
@@ -642,11 +872,11 @@ class MainActivity : ComponentActivity() {
                         recommendedShows = decodeCache(cachedShows)
                     } else {
                         // Keep the previous rows visible while refreshing to avoid a blank flash.
-                        val movieResult = runCatching {
+                        val movieResult = runCatchingCancellable {
                             val trending = TmdbClient.trendingMovies(apiKey).filter { it.posterPath != null }
                             if (trending.isNotEmpty()) trending else TmdbClient.popularMovies(apiKey).filter { it.posterPath != null }
                         }
-                        val showResult = runCatching {
+                        val showResult = runCatchingCancellable {
                             val trending = TmdbClient.trendingShows(apiKey).filter { it.posterPath != null }
                             if (trending.isNotEmpty()) trending else TmdbClient.popularShows(apiKey).filter { it.posterPath != null }
                         }
@@ -708,7 +938,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         exploreLoading = true
                         exploreError = ""
-                        runCatching { TmdbClient.search(exploreQuery.trim(), apiKey).filter { it.type == exploreType && it.posterPath != null && yearMatches(it.year, exploreYearPeriod) } }
+                        runCatchingCancellable { TmdbClient.search(exploreQuery.trim(), apiKey).filter { it.type == exploreType && it.posterPath != null && yearMatches(it.year, exploreYearPeriod) } }
                             .onSuccess { items -> exploreResults = items; exploreCanLoadMore = false; explorePage = 1; exploreSearchLoadedKey = searchKey }
                             .onFailure { exploreError = it.message ?: "Não foi possível pesquisar os títulos." }
                         exploreLoading = false
@@ -722,7 +952,7 @@ class MainActivity : ComponentActivity() {
                     else {
                         exploreFranchisesLoading = true
                         exploreError = ""
-                        runCatching { TmdbClient.discoverFranchises(1, apiKey) }
+                        runCatchingCancellable { TmdbClient.discoverFranchises(1, apiKey) }
                             .onSuccess { result ->
                                 exploreFranchises = result.franchises
                                 exploreFranchisePage = result.page
@@ -740,7 +970,7 @@ class MainActivity : ComponentActivity() {
                     else {
                         exploreLoading = true
                         val genreId = if (exploreGenre == "Todos") null else exploreGenres(exploreType).firstOrNull { it.first == exploreGenre }?.second
-                        runCatching { TmdbClient.catalog(exploreType, exploreCategory, 1, genreId, apiKey, exploreYearPeriod).filter { it.posterPath != null } }
+                        runCatchingCancellable { TmdbClient.catalog(exploreType, exploreCategory, 1, genreId, apiKey, exploreYearPeriod).filter { it.posterPath != null } }
                             .onSuccess { items -> exploreResults = items; exploreCanLoadMore = items.size >= 20; exploreCatalogLoadedKey = catalogKey }
                             .onFailure { exploreError = it.message ?: "Não foi possível carregar o catálogo." }
                         exploreLoading = false
@@ -816,6 +1046,7 @@ class MainActivity : ComponentActivity() {
                                     "Buscar" -> "BUSCAR"
                                     "Minha lista" -> "MINHA LISTA"
                                     "Detalhes" -> "DETALHES"
+                                    "Intelligence" -> "INTELLIGENCE"
                                     "Estatísticas" -> "ESTATÍSTICAS"
                                     "Calendário" -> "CALENDÁRIO"
                                     "Franquias" -> "FRANQUIAS"
@@ -904,7 +1135,7 @@ class MainActivity : ComponentActivity() {
                                                                         exploreFranchisesLoading = true
                                                                         exploreError = ""
                                                                         val nextPage = exploreFranchisePage + 1
-                                                                        runCatching { TmdbClient.discoverFranchises(nextPage, apiKey) }
+                                                                        runCatchingCancellable { TmdbClient.discoverFranchises(nextPage, apiKey) }
                                                                             .onSuccess { result ->
                                                                                 exploreFranchises = (exploreFranchises + result.franchises).distinctBy { it.id }
                                                                                 exploreFranchisePage = result.page
@@ -968,7 +1199,7 @@ class MainActivity : ComponentActivity() {
                                                             navigateTo("Detalhes")
                                                             if (item.type == "tv" && apiKey.isNotBlank()) lifecycleScope.launch {
                                                                 detailLoading = true
-                                                                val imported = runCatching { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
+                                                                val imported = runCatchingCancellable { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
                                                                 val savedProgress = dao.findByTmdbId(item.id, "tv")?.seasonProgress.orEmpty()
                                                                 detailSeasons = mergeSavedSeasonProgress(imported, savedProgress)
                                                                 detailLoading = false
@@ -979,7 +1210,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             }
                                             if (exploreCanLoadMore) item {
-                                                OutlinedButton(onClick = { if (!exploreLoading) lifecycleScope.launch { exploreLoading = true; val nextPage = explorePage + 1; val genreId = if (exploreGenre == "Todos") null else exploreGenres(exploreType).firstOrNull { it.first == exploreGenre }?.second; runCatching { TmdbClient.catalog(exploreType, exploreCategory, nextPage, genreId, apiKey, exploreYearPeriod).filter { it.posterPath != null } }.onSuccess { items -> val filteredItems = items.filter { yearMatches(it.year, exploreYearPeriod) }; val newItems = filteredItems.filter { candidate -> exploreResults.none { it.id == candidate.id && it.type == candidate.type } }; exploreResults = exploreResults + newItems; explorePage = nextPage; exploreCanLoadMore = items.size >= 20 }.onFailure { exploreError = it.message ?: "Falha ao carregar mais títulos." }; exploreLoading = false } }, modifier = Modifier.fillMaxWidth(), enabled = !exploreLoading) { if (exploreLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Carregar mais títulos") }
+                                                OutlinedButton(onClick = { if (!exploreLoading) lifecycleScope.launch { exploreLoading = true; val nextPage = explorePage + 1; val genreId = if (exploreGenre == "Todos") null else exploreGenres(exploreType).firstOrNull { it.first == exploreGenre }?.second; runCatchingCancellable { TmdbClient.catalog(exploreType, exploreCategory, nextPage, genreId, apiKey, exploreYearPeriod).filter { it.posterPath != null } }.onSuccess { items -> val filteredItems = items.filter { yearMatches(it.year, exploreYearPeriod) }; val newItems = filteredItems.filter { candidate -> exploreResults.none { it.id == candidate.id && it.type == candidate.type } }; exploreResults = exploreResults + newItems; explorePage = nextPage; exploreCanLoadMore = items.size >= 20 }.onFailure { exploreError = it.message ?: "Falha ao carregar mais títulos." }; exploreLoading = false } }, modifier = Modifier.fillMaxWidth(), enabled = !exploreLoading) { if (exploreLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Carregar mais títulos") }
                                             }
                                             if (exploreError.isNotBlank()) item { Text(exploreError, color = Color(0xFFFF8A8A), fontSize = 11.sp) }
                                         }
@@ -1018,7 +1249,7 @@ class MainActivity : ComponentActivity() {
                                             navigateTo("Detalhes")
                                             if (item.type == "tv" && apiKey.isNotBlank()) lifecycleScope.launch {
                                                 detailLoading = true
-                                                val imported = runCatching { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
+                                                val imported = runCatchingCancellable { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
                                                 val savedProgress = dao.findByTmdbId(item.id, "tv")?.seasonProgress.orEmpty()
                                                 detailSeasons = mergeSavedSeasonProgress(imported, savedProgress)
                                                 detailLoading = false
@@ -1186,7 +1417,7 @@ class MainActivity : ComponentActivity() {
                                                                 var media = existing ?: selectedTitle.toMediaItem()
                                                                 if (selectedTitle.type == "tv" && newStatus == "WATCHED") {
                                                                     if (media.seasonProgress.isBlank() && apiKey.isNotBlank()) {
-                                                                        val imported = runCatching { TmdbClient.seriesSeasons(selectedTitle.id, apiKey) }.getOrDefault("[]")
+                                                                        val imported = runCatchingCancellable { TmdbClient.seriesSeasons(selectedTitle.id, apiKey) }.getOrDefault("[]")
                                                                         val seasons = JSONArray(imported)
                                                                         var episodes = 0
                                                                         for (i in 0 until seasons.length()) episodes += seasons.optJSONObject(i)?.optInt("episodes", 0) ?: 0
@@ -1233,7 +1464,7 @@ class MainActivity : ComponentActivity() {
                                                         lifecycleScope.launch {
                                                             var media = selectedTitle.toMediaItem()
                                                             if (selectedTitle.type == "tv" && media.seasonProgress.isBlank() && apiKey.isNotBlank()) {
-                                                                val imported = runCatching { TmdbClient.seriesSeasons(selectedTitle.id, apiKey) }.getOrDefault("[]")
+                                                                val imported = runCatchingCancellable { TmdbClient.seriesSeasons(selectedTitle.id, apiKey) }.getOrDefault("[]")
                                                                 val seasons = JSONArray(imported)
                                                                 var episodes = 0
                                                                 for (i in 0 until seasons.length()) episodes += seasons.optJSONObject(i)?.optInt("episodes", 0) ?: 0
@@ -1349,6 +1580,199 @@ class MainActivity : ComponentActivity() {
                                                                     }
                                                                 }
                                                             }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            "Intelligence" -> {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("CINEVERSO INTELLIGENCE", color = Purple, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, letterSpacing = 1.2.sp)
+                                    Text("Seu gosto. Seu próximo filme.", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 21.sp)
+                                    Text(
+                                        if (intelligenceProfile.hasEnoughSignal)
+                                            "Analisamos sua coleção, suas avaliações e seus favoritos para encontrar títulos com mais afinidade."
+                                        else
+                                            "Adicione títulos à sua lista, marque favoritos e avalie o que assistiu. O Intelligence ficará mais preciso conforme conhecer suas preferências.",
+                                        color = Muted, fontSize = 12.sp
+                                    )
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        listOf(
+                                            "ASSISTIDOS" to intelligenceProfile.watchedTitles.toString(),
+                                            "AVALIADOS" to intelligenceProfile.ratedTitles.toString(),
+                                            "FAVORITOS" to intelligenceProfile.favoriteTitles.toString()
+                                        ).forEach { (label, value) ->
+                                            Column(Modifier.weight(1f).background(Panel, RoundedCornerShape(12.dp)).padding(10.dp)) {
+                                                Text(value, color = Purple, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                                Text(label, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("RECOMENDAÇÕES PARA VOCÊ", color = Purple, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { showIntelligenceResetDialog = true }) {
+                                            Text("Reiniciar", color = Muted, fontSize = 10.sp)
+                                        }
+                                        TextButton(onClick = { intelligenceRefreshToken++ }, enabled = !intelligenceLoading) {
+                                            Text(if (intelligenceLoading) "Atualizando..." else "Atualizar", color = Purple, fontSize = 10.sp)
+                                        }
+                                    }
+                                    if (showIntelligenceResetDialog) {
+                                        AlertDialog(
+                                            onDismissRequest = { showIntelligenceResetDialog = false },
+                                            title = { Text("Reiniciar aprendizado?") },
+                                            text = {
+                                                Text("Isso apagará somente os sinais de Gostei, Não é para mim e Já conheço usados pelo Intelligence. Sua Minha Lista, avaliações, favoritos e progresso continuarão intactos.")
+                                            },
+                                            confirmButton = {
+                                                TextButton(onClick = {
+                                                    intelligenceFeedback = emptySet()
+                                                    intelligenceFeedbackMeta = emptySet()
+                                                    prefs.edit()
+                                                        .remove("intelligence_feedback")
+                                                        .remove("intelligence_feedback_meta")
+                                                        .apply()
+                                                    showIntelligenceResetDialog = false
+                                                    intelligenceRefreshToken++
+                                                }) { Text("Reiniciar", color = Purple) }
+                                            },
+                                            dismissButton = {
+                                                TextButton(onClick = { showIntelligenceResetDialog = false }) {
+                                                    Text("Cancelar", color = Muted)
+                                                }
+                                            },
+                                            containerColor = Panel,
+                                            titleContentColor = TextMain,
+                                            textContentColor = Muted
+                                        )
+                                    }
+                                    Row(
+                                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        listOf("Todos", "Filmes", "Séries").forEach { option ->
+                                            FilterChip(
+                                                selected = intelligenceMediaFilter == option,
+                                                onClick = { intelligenceMediaFilter = option },
+                                                label = { Text(option, fontSize = 10.sp) }
+                                            )
+                                        }
+                                        FilterChip(
+                                            selected = intelligenceAffinityOnly,
+                                            onClick = { intelligenceAffinityOnly = !intelligenceAffinityOnly },
+                                            label = { Text("Só afinidade", fontSize = 10.sp) }
+                                        )
+                                        FilterChip(
+                                            selected = intelligenceHighlyRatedOnly,
+                                            onClick = { intelligenceHighlyRatedOnly = !intelligenceHighlyRatedOnly },
+                                            label = { Text("Nota 7+", fontSize = 10.sp) }
+                                        )
+                                        FilterChip(
+                                            selected = intelligenceRecentOnly,
+                                            onClick = { intelligenceRecentOnly = !intelligenceRecentOnly },
+                                            label = { Text("2020+", fontSize = 10.sp) }
+                                        )
+                                    }
+                                    if (intelligenceMediaFilter != "Todos" || intelligenceAffinityOnly || intelligenceHighlyRatedOnly || intelligenceRecentOnly) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                            TextButton(onClick = {
+                                                intelligenceMediaFilter = "Todos"
+                                                intelligenceAffinityOnly = false
+                                                intelligenceHighlyRatedOnly = false
+                                                intelligenceRecentOnly = false
+                                            }) {
+                                                Text("Limpar filtros", color = Purple, fontSize = 10.sp)
+                                            }
+                                        }
+                                    }
+                                    when {
+                                        intelligenceLoading && intelligenceItems.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Purple) }
+                                        intelligenceItems.isEmpty() -> Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                            Text(intelligenceError.ifBlank {
+                                                if (intelligenceProfile.hasEnoughSignal)
+                                                    "Seu perfil já tem sinais suficientes. Tente atualizar para buscar novas combinações no catálogo."
+                                                else
+                                                    "Adicione títulos à sua lista, marque favoritos e avalie o que assistiu para começar a formar seu perfil."
+                                            }, color = Muted, fontSize = 12.sp)
+                                            Spacer(Modifier.height(12.dp))
+                                            if (apiKey.isBlank()) {
+                                                OutlinedButton(onClick = { showKey = true }) { Text("Configurar TMDB") }
+                                            } else {
+                                                OutlinedButton(onClick = { intelligenceRefreshToken++ }, enabled = !intelligenceLoading) { Text("Tentar novamente") }
+                                            }
+                                        }
+                                        else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                                            if (intelligenceError.isNotBlank()) item {
+                                                Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(intelligenceError, color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                                    TextButton(onClick = { intelligenceRefreshToken++ }, enabled = !intelligenceLoading) { Text("Tentar", color = Purple, fontSize = 10.sp) }
+                                                }
+                                            }
+                                            if (visibleIntelligenceItems.isEmpty()) item {
+                                                Text(
+                                                    "Nenhuma recomendação corresponde aos filtros selecionados.",
+                                                    color = Muted,
+                                                    fontSize = 12.sp,
+                                                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)
+                                                )
+                                            }
+                                            items(visibleIntelligenceItems, key = { "${it.item.type}-${it.item.id}" }) { recommendation ->
+                                                Row(
+                                                    Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp))
+                                                        .clickable {
+                                                            detailItem = recommendation.item
+                                                            navigateTo("Detalhes")
+                                                        }.padding(10.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    AsyncImage(
+                                                        model = recommendation.item.posterPath?.let { "https://image.tmdb.org/t/p/w185$it" },
+                                                        contentDescription = recommendation.item.title,
+                                                        modifier = Modifier.width(72.dp).height(108.dp).background(Night, RoundedCornerShape(8.dp)),
+                                                        contentScale = ContentScale.Crop
+                                                    )
+                                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                        Text(recommendation.item.title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2)
+                                                        Text("${if (recommendation.item.type == "tv") "Série" else "Filme"} • ${recommendation.item.year}", color = Muted, fontSize = 10.sp)
+                                                        Text("${if (recommendation.personalized) "AFINIDADE" else "RELEVÂNCIA"} • ${recommendation.score}%", color = Purple, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
+                                                        recommendation.reasons.forEach { reason ->
+                                                            Text("• $reason", color = Muted, fontSize = 10.sp, maxLines = 2)
+                                                        }
+                                                        Text(tmdbRatingLabel(recommendation.item.tmdbVoteAverage), color = Color(0xFFFFD166), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                        val feedbackKey = "${recommendation.item.type}:${recommendation.item.id}"
+                                                        val currentFeedback = intelligenceFeedbackMap[feedbackKey]
+                                                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                            TextButton(
+                                                                onClick = {
+                                                                    updateIntelligenceFeedback(
+                                                                        recommendation.item,
+                                                                        if (currentFeedback == "LIKE") "" else "LIKE"
+                                                                    )
+                                                                },
+                                                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                                                            ) { Text(if (currentFeedback == "LIKE") "Gostei ✓" else "Gostei", color = if (currentFeedback == "LIKE") Purple else Muted, fontSize = 9.sp) }
+                                                            TextButton(
+                                                                onClick = {
+                                                                    updateIntelligenceFeedback(
+                                                                        recommendation.item,
+                                                                        if (currentFeedback == "DISLIKE") "" else "DISLIKE"
+                                                                    )
+                                                                },
+                                                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                                                            ) { Text(if (currentFeedback == "DISLIKE") "Não é para mim ✓" else "Não é para mim", color = if (currentFeedback == "DISLIKE") Purple else Muted, fontSize = 9.sp) }
+                                                            TextButton(
+                                                                onClick = {
+                                                                    updateIntelligenceFeedback(
+                                                                        recommendation.item,
+                                                                        if (currentFeedback == "KNOWN") "" else "KNOWN"
+                                                                    )
+                                                                },
+                                                                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                                                            ) { Text(if (currentFeedback == "KNOWN") "Já conheço ✓" else "Já conheço", color = if (currentFeedback == "KNOWN") Purple else Muted, fontSize = 9.sp) }
                                                         }
                                                     }
                                                 }
@@ -1661,8 +2085,8 @@ class MainActivity : ComponentActivity() {
                                                 navigateTo("Detalhes")
                                                 if (media.mediaType == "tv" && apiKey.isNotBlank()) lifecycleScope.launch {
                                                     detailLoading = true
-                                                    val imported = runCatching { TmdbClient.seriesSeasons(media.tmdbId ?: 0, apiKey) }.getOrDefault("[]")
-                                                    val saved = runCatching { JSONArray(media.seasonProgress) }.getOrNull()
+                                                    val imported = runCatchingCancellable { TmdbClient.seriesSeasons(media.tmdbId ?: 0, apiKey) }.getOrDefault("[]")
+                                                    val saved = runCatchingCancellable { JSONArray(media.seasonProgress) }.getOrNull()
                                                     val fresh = JSONArray(imported)
                                                     if (saved != null) {
                                                         for (i in 0 until fresh.length()) {
@@ -1826,7 +2250,7 @@ class MainActivity : ComponentActivity() {
                                             updateMessage = "Verificando a versão mais recente..."
                                             lifecycleScope.launch {
                                                 val result = withContext(Dispatchers.IO) {
-                                                    runCatching {
+                                                    runCatchingCancellable {
                                                         val connection = (URL("https://api.github.com/repos/guibsilla-svg/CineVerse/releases?per_page=100").openConnection() as HttpURLConnection).apply {
                                                             connectTimeout = 15000
                                                             readTimeout = 15000
@@ -1841,7 +2265,12 @@ class MainActivity : ComponentActivity() {
                                                                     it.optString("tag_name").removePrefix("v").startsWith("1.0.") &&
                                                                         !it.optBoolean("draft") && !it.optBoolean("prerelease")
                                                                 }
-                                                                .maxByOrNull { it.optString("tag_name").removePrefix("v") }
+                                                                .maxWithOrNull { a, b ->
+                                                                    compareVersions(
+                                                                        a.optString("tag_name").removePrefix("v"),
+                                                                        b.optString("tag_name").removePrefix("v")
+                                                                    )
+                                                                }
                                                             val tag = latest?.optString("tag_name")?.removePrefix("v").orEmpty()
                                                             val assets = latest?.optJSONArray("assets")
                                                             val apk = assets?.let { array ->
@@ -1903,7 +2332,7 @@ class MainActivity : ComponentActivity() {
                                 Text("Ao gerar uma indicação, o CineVerso permite escolher primeiro um banner horizontal no Google Imagens e depois três capturas reais de cenas. As imagens selecionadas são usadas temporariamente na composição; não são adicionadas à galeria nem substituídas por pôsteres ou artes promocionais.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
                                 OutlinedButton(onClick = {
                                     val json = JSONArray()
-                                    all.forEach { m -> json.put(JSONObject().put("title", m.title).put("tmdbId", m.tmdbId).put("mediaType", m.mediaType).put("year", m.year).put("posterPath", m.posterPath).put("overview", m.overview).put("status", m.status).put("rating", m.rating).put("watchedAt", m.watchedAt).put("runtimeMinutes", m.runtimeMinutes).put("genres", m.genres).put("totalSeasons", m.totalSeasons).put("watchedEpisodes", m.watchedEpisodes).put("totalEpisodes", m.totalEpisodes).put("releaseDate", m.releaseDate).put("seasonProgress", m.seasonProgress).put("sortOrder", m.sortOrder).put("tmdbVoteAverage", m.tmdbVoteAverage).put("personalRating", m.personalRating).put("franchiseId", m.franchiseId).put("franchiseName", m.franchiseName)) }
+                                    all.forEach { m -> json.put(JSONObject().put("title", m.title).put("tmdbId", m.tmdbId).put("mediaType", m.mediaType).put("year", m.year).put("posterPath", m.posterPath).put("overview", m.overview).put("status", m.status).put("rating", m.rating).put("watchedAt", m.watchedAt).put("runtimeMinutes", m.runtimeMinutes).put("genres", m.genres).put("totalSeasons", m.totalSeasons).put("watchedEpisodes", m.watchedEpisodes).put("totalEpisodes", m.totalEpisodes).put("releaseDate", m.releaseDate).put("seasonProgress", m.seasonProgress).put("sortOrder", m.sortOrder).put("tmdbVoteAverage", m.tmdbVoteAverage).put("imdbRating", m.imdbRating).put("personalRating", m.personalRating).put("franchiseId", m.franchiseId).put("franchiseName", m.franchiseName)) }
                                     val send = Intent(Intent.ACTION_SEND).apply { type = "application/json"; putExtra(Intent.EXTRA_SUBJECT, "Backup CineVerso"); putExtra(Intent.EXTRA_TEXT, json.toString(2)) }
                                     startActivity(Intent.createChooser(send, "Exportar backup CineVerso"))
                                 }, modifier = Modifier.fillMaxWidth()) { Text("Exportar backup JSON") }
@@ -1948,6 +2377,31 @@ class MainActivity : ComponentActivity() {
                                     Spacer(Modifier.height(14.dp))
                                 }
                                 
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .background(
+                                            androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF302047), Color(0xFF171321))),
+                                            RoundedCornerShape(18.dp)
+                                        )
+                                        .clickable { navigateTo("Intelligence") }
+                                        .padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("CINEVERSO INTELLIGENCE", color = Color(0xFFD7B5FF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                                        Text("Descubra o que combina com você", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            if (intelligenceProfile.hasEnoughSignal)
+                                                "${intelligenceProfile.watchedTitles} assistidos • ${intelligenceProfile.ratedTitles} avaliados • recomendações personalizadas"
+                                            else
+                                                "Seu perfil aprende com sua coleção, avaliações e favoritos",
+                                            color = Muted, fontSize = 10.sp, maxLines = 2
+                                        )
+                                        Text("EXPLORAR RECOMENDAÇÕES  →", color = Color(0xFFD7B5FF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                    }
+                                    Text("✧", color = Color(0xFFD7B5FF), fontSize = 38.sp, fontWeight = FontWeight.Light)
+                                }
+                                Spacer(Modifier.height(14.dp))
                                 Spacer(Modifier.height(14.dp))
                                 Row(
                                     Modifier.fillMaxWidth()
@@ -1986,7 +2440,7 @@ class MainActivity : ComponentActivity() {
                                                 navigateTo("Detalhes")
                                                 if (item.type == "tv" && apiKey.isNotBlank()) lifecycleScope.launch {
                                                     detailLoading = true
-                                                    val imported = runCatching { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
+                                                    val imported = runCatchingCancellable { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
                                                     val savedProgress = dao.findByTmdbId(item.id, "tv")?.seasonProgress.orEmpty()
                                                     detailSeasons = mergeSavedSeasonProgress(imported, savedProgress)
                                                     detailLoading = false
@@ -2008,7 +2462,7 @@ class MainActivity : ComponentActivity() {
                                                 navigateTo("Detalhes")
                                                 if (item.type == "tv" && apiKey.isNotBlank()) lifecycleScope.launch {
                                                     detailLoading = true
-                                                    val imported = runCatching { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
+                                                    val imported = runCatchingCancellable { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
                                                     val savedProgress = dao.findByTmdbId(item.id, "tv")?.seasonProgress.orEmpty()
                                                     detailSeasons = mergeSavedSeasonProgress(imported, savedProgress)
                                                     detailLoading = false
@@ -2030,7 +2484,7 @@ class MainActivity : ComponentActivity() {
                             tonalElevation = 0.dp
                         ) {
                             var moreMenu by remember { mutableStateOf(false) }
-                            listOf("Início", "Explorar", "Minha lista").forEach { destination ->
+                            listOf("Início", "Explorar", "Intelligence", "Minha lista").forEach { destination ->
                                 NavigationBarItem(
                                     selected = page == destination,
                                     onClick = { navigateTo(destination) },
@@ -2039,6 +2493,7 @@ class MainActivity : ComponentActivity() {
                                             when (destination) {
                                                 "Início" -> "⌂"
                                                 "Explorar" -> "✦"
+                                                "Intelligence" -> "✧"
                                                 else -> "▣"
                                             },
                                             fontSize = 20.sp,
@@ -2245,7 +2700,7 @@ class MainActivity : ComponentActivity() {
                                     navigateTo("Detalhes")
                                     if (picked.type == "tv" && apiKey.isNotBlank()) lifecycleScope.launch {
                                         detailLoading = true
-                                        val imported = runCatching { TmdbClient.seriesSeasons(picked.id, apiKey) }.getOrDefault("[]")
+                                        val imported = runCatchingCancellable { TmdbClient.seriesSeasons(picked.id, apiKey) }.getOrDefault("[]")
                                         val savedProgress = dao.findByTmdbId(picked.id, "tv")?.seasonProgress.orEmpty()
                                         detailSeasons = mergeSavedSeasonProgress(imported, savedProgress)
                                         detailLoading = false

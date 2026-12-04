@@ -211,7 +211,13 @@ private fun drawCinemaDivider(canvas: Canvas, centerY: Float, paint: Paint) {
 
 suspend fun createSimpleCineVersoShareCard(context: Context, item: TmdbResult, credential: String): Uri =
     withContext(Dispatchers.IO) {
-        val info = runCatching { TmdbClient.shareCardDetails(item.id, item.type, credential) }.getOrNull()
+        val info = try {
+            TmdbClient.shareCardDetails(item.id, item.type, credential)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
         // Use the exact TMDB image URL and Coil pipeline used by the app's poster views.
         // This avoids a separate raw-HTTP decoder behaving differently from AsyncImage.
         val posterPath = item.posterPath ?: info?.posterPath
@@ -385,7 +391,13 @@ suspend fun createSimpleCineVersoShareCard(context: Context, item: TmdbResult, c
 
 suspend fun createCineVersoShareCard(context: Context, item: TmdbResult, credential: String, selectedSceneUris: List<Uri>, selectedHeroUri: Uri? = null): Uri =
     withContext(Dispatchers.IO) {
-        val info = runCatching { TmdbClient.shareCardDetails(item.id, item.type, credential) }.getOrNull()
+        val info = try {
+            TmdbClient.shareCardDetails(item.id, item.type, credential)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
         // Test every landscape hero source and reject blank/near-black artwork.
         // Avoid portrait posters as a cropped hero: they are only a contained fallback.
         val heroCandidates = listOfNotNull(

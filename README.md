@@ -1,27 +1,40 @@
-# CineVerse — app Android
+# CineVerso
 
-**Seu universo em cada tela.** Aplicativo pessoal para organizar filmes e séries com identidade visual preta e roxo neon, ícone adaptável CineVerse, listas, progresso básico de séries, estatísticas, roleta, calendário local e backup JSON.
+Aplicativo Android para organizar filmes e séries, acompanhar progresso, descobrir títulos e compartilhar indicações.
 
 ## Tecnologias
-- Kotlin + Jetpack Compose
-- Room / SQLite local
-- TMDB API para pesquisar títulos e metadados
-- Coil para carregar imagens
-- GitHub Actions para gerar APK de teste
+- Kotlin e Jetpack Compose
+- Room / SQLite para a coleção local
+- TMDB para catálogo, metadados e avaliações públicas
+- Coil para carregamento de imagens
+- WorkManager para verificações agendadas de estreias e episódios
+- GitHub Actions para validação, compilação e distribuição de APKs
 
-## Gerar o APK no GitHub Actions
-1. Crie um repositório privado chamado `CineVerse` na sua conta do GitHub.
-2. Extraia este ZIP e envie o conteúdo da pasta `CineVerse` para a raiz do repositório (incluindo a pasta `.github`).
-3. Abra **Actions** e habilite workflows se o GitHub solicitar.
-4. Abra **Build CineVerse APK** e toque em **Run workflow**, ou faça um commit na branch `main`.
-5. Aguarde o job terminar com status verde. A execução deve publicar o artefato `cineverse-debug-apk`.
-6. Baixe e extraia o ZIP do artefato; o arquivo para instalar é `app-debug.apk`.
-7. No Android, permita a instalação pelo navegador/gerenciador de arquivos e abra o APK.
+## Recursos principais
+- Minha Lista com estados Quero Assistir, Tô Assistindo e Já Assisti
+- Acompanhamento de temporadas e episódios
+- Pesquisa e exploração de filmes, séries e franquias
+- Franquias e organização da coleção
+- Recomendações e perfil de gosto local no CineVerso Intelligence
+- Roleta para escolher o que assistir
+- Alertas de estreias e episódios, conforme permissões e disponibilidade do TMDB
+- Cartões de indicação compartilháveis
+- Backup JSON exportável
+- Dados da coleção e preferências mantidos no aparelho, com suporte ao backup Android configurado
+
+## Desenvolvimento e validação
+A branch `feature/cineverso-intelligence` possui validação automatizada em `.github/workflows/feature-validation.yml`. O workflow executa testes unitários e compila o APK debug, disponibilizando o artefato `cineverso-feature-debug-apk`.
+
+A branch `main` possui o fluxo de release em `.github/workflows/android.yml`. A publicação de uma versão assinada depende dos segredos de assinatura configurados no GitHub Actions:
+- `CINEVERSE_KEYSTORE_BASE64`
+- `CINEVERSE_STORE_PASSWORD`
+- `CINEVERSE_KEY_ALIAS`
+- `CINEVERSE_KEY_PASSWORD`
+
+A validação automatizada confirma testes unitários e compilação. Ela não substitui testes de instalação, atualização e uso real em aparelhos Android.
 
 ## TMDB
-Em Ajustes, informe sua chave de API do TMDB. Não publique a chave em repositório público. Para uso não comercial, consulte as regras e atribuição exigida pelo TMDB; antes de qualquer monetização/distribuição comercial, confirme o licenciamento aplicável.
+Este produto utiliza a API do TMDB, mas não é endossado nem certificado pelo TMDB. As avaliações exibidas são as avaliações públicas do TMDB. Consulte os termos de uso e requisitos de atribuição do TMDB antes de distribuir o aplicativo, especialmente em contexto comercial.
 
-Aviso de atribuição a ser exibido no app: `This product uses the TMDB API but is not endorsed or certified by TMDB.`
-
-## Importante sobre esta entrega
-Este é um MVP de desenvolvimento, não uma versão validada para publicação. O projeto foi atualizado com a marca CineVerse e ícones Android adaptáveis/legados. O APK precisa ser compilado no GitHub Actions para validar o build; este ambiente não possui Android SDK/Gradle instalado, portanto não é possível afirmar que um APK instalável foi compilado aqui. O aplicativo usa applicationId `br.com.cineverse`, compileSdk/targetSdk 35 e versão 1.0.0. Recursos de detalhes completos de temporadas/episódios e calendário global de lançamentos ainda são limitados.
+## Estado da entrega
+O desenvolvimento da próxima geração está isolado em uma pull request em draft. Não mescle nem publique a branch de desenvolvimento como versão estável sem concluir a revisão final, validar a assinatura e executar testes de instalação/atualização em aparelho.

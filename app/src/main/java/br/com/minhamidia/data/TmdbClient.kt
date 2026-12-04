@@ -20,7 +20,8 @@ data class TmdbResult(
     val releaseDate: String,
     val tmdbVoteAverage: Double = 0.0,
     val voteCount: Int = 0,
-    val popularity: Double = 0.0
+    val popularity: Double = 0.0,
+    val genreIds: List<Int> = emptyList()
 ) {
     fun toMediaItem() = MediaItem(
         tmdbId = id,
@@ -30,14 +31,32 @@ data class TmdbResult(
         posterPath = posterPath,
         overview = overview,
         releaseDate = releaseDate,
-        tmdbVoteAverage = tmdbVoteAverage
+        tmdbVoteAverage = tmdbVoteAverage,
+        genres = genreIds.joinToString(",")
     )
 }
 
 data class TmdbTrailer(val key: String, val name: String, val language: String)
+
+private suspend inline fun <T> suspendRunCatchingCancellable(crossinline block: suspend () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        Result.failure(failure)
+    }
+
 data class TmdbFranchise(val id: Int, val name: String, val overview: String, val parts: List<TmdbResult>, val posterPath: String? = null, val backdropPath: String? = null)
 data class TmdbFranchisePage(val franchises: List<TmdbFranchise>, val page: Int, val totalPages: Int)
 data class TmdbCastMember(val id: Int, val name: String, val character: String, val profilePath: String?)
+data class TmdbIntelligenceMetadata(
+    val language: String,
+    val countries: List<String>,
+    val castIds: List<Int>,
+    val directorIds: List<Int>
+)
+
 
 data class TmdbShareCardDetails(
     val leadActor: String,
@@ -218,7 +237,7 @@ object TmdbClient {
             ?: backdropCandidates.firstOrNull()?.first
         // For series, collect episode stills from multiple real seasons. Never fall back
         // to series backdrops, posters, banners or logos for the three scene screenshots.
-        val episodeStills: List<String> = if (type == "tv") runCatching<List<String>> {
+        val episodeStills: List<String> = if (type == "tv") suspendRunCatchingCancellable<List<String>> {
             val seasons = details.optJSONArray("seasons")
             val seasonNumbers: List<Int> = seasons?.let { array ->
                 (0 until array.length()).mapNotNull { array.optJSONObject(it)?.optInt("season_number") }
@@ -241,7 +260,7 @@ object TmdbClient {
         // are not treated as verified screenshots; movie frames come from the dedicated
         // image-search provider in ShareCard.
         val stillPaths = if (type == "tv") episodeStills else emptyList()
-        val fanart = runCatching { FanartClient.artwork(id, type) }.getOrNull()
+        val fanart = suspendRunCatchingCancellable { FanartClient.artwork(id, type) }.getOrNull()
         return TmdbShareCardDetails(
             leadActor, genres, backdropPath, stillPaths,
             localizedTitle = details.optString(if (type == "tv") "name" else "title").ifBlank { details.optString(if (type == "tv") "original_name" else "original_title") },
@@ -293,16 +312,41 @@ object TmdbClient {
                 array.optJSONObject(index)?.optInt("id")?.takeIf { it > 0 }
             }
         }.orEmpty()
-        val collectionIds = movieIds.map { movieId ->
-            async {
-                runCatching {
-                    requestObject("/movie/$movieId", credential, mapOf("language" to "pt-BR"))
-                        .optJSONObject("belongs_to_collection")?.optInt("id")?.takeIf { it > 0 }
-                }.getOrNull()
+        // Bound detail and collection lookups to avoid bursts of parallel requests
+        // when a popular catalog page contains many standalone movies.
+        val lookupSemaphore = kotlinx.coroutines.sync.Semaphore(4)
+        val collectionIds = movieIds.distinct().map { movieId ->
+            async<Int?> {
+                lookupSemaphore.acquire()
+                try {
+                    try {
+                        requestObject("/movie/$movieId", credential, mapOf("language" to "pt-BR"))
+                            .optJSONObject("belongs_to_collection")?.optInt("id")?.takeIf { it > 0 }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                } finally {
+                    lookupSemaphore.release()
+                }
             }
         }.awaitAll().filterNotNull().distinct()
         val franchises = collectionIds.map { collectionId ->
-            async { runCatching { franchiseCollection(collectionId, credential) }.getOrNull() }
+            async<TmdbFranchise?> {
+                lookupSemaphore.acquire()
+                try {
+                    try {
+                        franchiseCollection(collectionId, credential)
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                } finally {
+                    lookupSemaphore.release()
+                }
+            }
         }.awaitAll().filterNotNull()
             .filter { it.parts.isNotEmpty() }
             .sortedBy { it.name.lowercase(java.util.Locale.ROOT) }
@@ -341,6 +385,117 @@ object TmdbClient {
             posterPath = collection.optString("poster_path").takeIf { it.startsWith("/") } ?: titles.firstOrNull()?.posterPath,
             backdropPath = collection.optString("backdrop_path").takeIf { it.startsWith("/") }
         )
+    }
+
+    /** Small, bounded metadata sample used only to personalize catalog discovery. */
+    suspend fun intelligenceMetadata(id: Int, type: String, credential: String): TmdbIntelligenceMetadata {
+        val endpoint = if (type == "tv") "tv" else "movie"
+        val (details, credits) = coroutineScope {
+            val detailTask = async { requestObject("/$endpoint/$id", credential, mapOf("language" to "pt-BR")) }
+            val creditTask = async { requestObject("/$endpoint/$id/credits", credential, mapOf("language" to "pt-BR")) }
+            detailTask.await() to creditTask.await()
+        }
+        val countries = buildList {
+            val source = if (type == "tv") details.optJSONArray("origin_country") else details.optJSONArray("production_countries")
+            if (source != null) for (i in 0 until source.length()) {
+                val value = if (type == "tv") source.optString(i) else source.optJSONObject(i)?.optString("iso_3166_1").orEmpty()
+                if (value.length == 2 && value !in this) add(value)
+            }
+        }.take(3)
+        val cast = credits.optJSONArray("cast")
+        val castIds = cast?.let { array ->
+            (0 until minOf(array.length(), 6)).mapNotNull { array.optJSONObject(it)?.optInt("id")?.takeIf { idValue -> idValue > 0 } }
+        }.orEmpty()
+        val crew = credits.optJSONArray("crew")
+        val crewCreators = crew?.let { array ->
+            (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+                .filter { person ->
+                    val job = person.optString("job")
+                    if (type == "tv") job in setOf("Director", "Creator", "Executive Producer")
+                    else job == "Director"
+                }
+                .mapNotNull { it.optInt("id").takeIf { personId -> personId > 0 } }
+        }.orEmpty()
+        // TMDB exposes TV creators in details.created_by; aggregate crew credits may omit them.
+        val seriesCreators = if (type == "tv") {
+            details.optJSONArray("created_by")?.let { array ->
+                (0 until array.length()).mapNotNull { array.optJSONObject(it)?.optInt("id") }
+                    .filter { it > 0 }
+            }.orEmpty()
+        } else emptyList()
+        val directors = (crewCreators + seriesCreators).distinct().take(4)
+        return TmdbIntelligenceMetadata(details.optString("original_language"), countries, castIds, directors)
+    }
+
+    internal fun intelligenceDiscoverParameters(
+        type: String,
+        genreIds: List<Int>,
+        languages: List<String>,
+        countries: List<String>,
+        castIds: List<Int>,
+        directorIds: List<Int>
+    ): Map<String, String> {
+        val media = if (type == "tv") "tv" else "movie"
+        val params = mutableMapOf(
+            "language" to "pt-BR", "sort_by" to "popularity.desc",
+            "include_adult" to "false", "vote_count.gte" to "10", "page" to "1"
+        )
+        if (genreIds.isNotEmpty()) params["with_genres"] = genreIds.distinct().take(3).joinToString("|")
+        if (languages.isNotEmpty()) params["with_original_language"] = languages.distinct().take(3).joinToString("|")
+        if (countries.isNotEmpty()) params["with_origin_country"] = countries.distinct().take(3).joinToString("|")
+        // TMDB exposes movie cast and crew as separate filters, while TV discovery
+        // uses the unified with_people parameter for actors, directors and creators.
+        if (media == "tv") {
+            val peopleIds = (castIds + directorIds).distinct().take(8)
+            if (peopleIds.isNotEmpty()) params["with_people"] = peopleIds.joinToString("|")
+        } else {
+            if (castIds.isNotEmpty()) params["with_cast"] = castIds.distinct().take(5).joinToString("|")
+            if (directorIds.isNotEmpty()) params["with_crew"] = directorIds.distinct().take(3).joinToString("|")
+        }
+        return params
+    }
+
+    internal fun intelligenceGenreOnlyParameters(params: Map<String, String>): Map<String, String> =
+        params.toMutableMap().apply {
+            keys.removeAll(
+                setOf(
+                    "with_original_language", "with_origin_country",
+                    "with_cast", "with_crew", "with_people"
+                )
+            )
+        }
+
+    suspend fun discoverIntelligence(
+        type: String,
+        genreIds: List<Int>,
+        languages: List<String>,
+        countries: List<String>,
+        castIds: List<Int>,
+        directorIds: List<Int>,
+        credential: String
+    ): List<TmdbResult> {
+        val media = if (type == "tv") "tv" else "movie"
+        val params = intelligenceDiscoverParameters(type, genreIds, languages, countries, castIds, directorIds)
+
+        // The complete intersection is the most personalized query, but it can be
+        // too restrictive for smaller profiles. Relax only one layer at a time:
+        // keep taste-defining genres, then preserve language/country before falling
+        // back to genre-only discovery. The caller may still blend trending titles.
+        val strict = request("/discover/$media", credential, params)
+        if (strict.size >= 12) return strict.distinctBy { it.id }
+
+        val withoutPeople = params.toMutableMap().apply {
+            remove("with_cast")
+            remove("with_crew")
+            remove("with_people")
+        }
+        val regional = request("/discover/$media", credential, withoutPeople)
+        val combined = (strict + regional).distinctBy { it.id }
+        if (combined.size >= 12 || genreIds.isEmpty()) return combined
+
+        val genreOnly = intelligenceGenreOnlyParameters(params)
+        val broad = request("/discover/$media", credential, genreOnly)
+        return (combined + broad).distinctBy { it.id }
     }
 
     suspend fun cast(id: Int, type: String, credential: String): List<TmdbCastMember> {
@@ -407,7 +562,7 @@ object TmdbClient {
             for (i in 0 until seasons.length()) {
                 val season = seasons.optJSONObject(i) ?: continue
                 val number = season.optInt("season_number")
-                val episodeResults = runCatching {
+                val episodeResults = suspendRunCatchingCancellable {
                     requestObject("/tv/$id/season/$number", credential, mapOf("language" to "pt-BR"))
                         .optJSONArray("episodes") ?: org.json.JSONArray()
                 }.getOrDefault(org.json.JSONArray())
@@ -521,7 +676,10 @@ object TmdbClient {
                         releaseDate = date,
                         tmdbVoteAverage = item.optDouble("vote_average", 0.0),
                         voteCount = item.optInt("vote_count", 0),
-                        popularity = item.optDouble("popularity", 0.0)
+                        popularity = item.optDouble("popularity", 0.0),
+                        genreIds = item.optJSONArray("genre_ids")?.let { genres ->
+                            (0 until genres.length()).map { index -> genres.optInt(index) }.filter { it > 0 }
+                        } ?: emptyList()
                     ))
                 }
             }
