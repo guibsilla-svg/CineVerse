@@ -326,6 +326,7 @@ class MainActivity : ComponentActivity() {
             var exploreYearPeriod by remember { mutableStateOf("Todos") }
             var detailCast by remember { mutableStateOf(emptyList<br.com.minhamidia.data.TmdbCastMember>()) }
             var detailCastLoading by remember { mutableStateOf(false) }
+            var detailBackdropPath by remember { mutableStateOf<String?>(null) }
             var sortMode by remember { mutableStateOf("Manual") }
             var draggedPosterId by remember { mutableStateOf<Long?>(null) }
             var dragOrder by remember { mutableStateOf<List<Long>>(emptyList()) }
@@ -477,6 +478,12 @@ class MainActivity : ComponentActivity() {
                     detailCast = runCatchingCancellable { TmdbClient.cast(selected.id, selected.type, apiKey).take(10) }.getOrDefault(emptyList())
                     detailCastLoading = false
                 } else { detailCast = emptyList(); detailCastLoading = false }
+            }
+            LaunchedEffect(page, detailItem?.id, detailItem?.type, apiKey) {
+                val selected = detailItem
+                detailBackdropPath = if (page == "Detalhes" && selected != null && apiKey.isNotBlank()) {
+                    runCatchingCancellable { TmdbClient.cinematicBackdrop(selected.id, selected.type, apiKey) }.getOrNull()
+                } else null
             }
             LaunchedEffect(page, detailItem?.id, detailItem?.type, apiKey) {
                 val selected = detailItem
@@ -1128,7 +1135,7 @@ class MainActivity : ComponentActivity() {
                                     "Minha lista" -> "MINHA LISTA"
                                     "Detalhes" -> "DETALHES"
                                     "Intelligence" -> "INTELLIGENCE"
-                                    "Estatísticas" -> "ESTATÍSTICAS"
+                                    "Insights" -> "CINEVERSO INSIGHTS"
                                     "Calendário" -> "CALENDÁRIO"
                                     "Franquias" -> "FRANQUIAS"
                                     "Roleta" -> "ROLETA"
@@ -1344,6 +1351,22 @@ class MainActivity : ComponentActivity() {
                                 if (selectedTitle != null) {
                                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                                         item {
+                                            if (!detailBackdropPath.isNullOrBlank()) {
+                                                Box(Modifier.fillMaxWidth().height(205.dp).background(Panel, RoundedCornerShape(18.dp))) {
+                                                    AsyncImage(
+                                                        model = "https://image.tmdb.org/t/p/w780$detailBackdropPath",
+                                                        contentDescription = "Imagem cinematográfica de ${selectedTitle.title}",
+                                                        modifier = Modifier.fillMaxWidth().height(205.dp),
+                                                        contentScale = ContentScale.Crop
+                                                    )
+                                                    Box(Modifier.fillMaxWidth().height(205.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE100D17)))))
+                                                    Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                        Text("EXPERIÊNCIA CINEMATOGRÁFICA", color = Color(0xFFD0B2FF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                                                        Text(selectedTitle.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
+                                                        Text("${if (selectedTitle.type == "tv") "SÉRIE" else "FILME"}  •  ${selectedTitle.year}  •  ${tmdbRatingLabel(selectedTitle.tmdbVoteAverage)}", color = Color.White.copy(alpha = .88f), fontSize = 11.sp)
+                                                    }
+                                                }
+                                            }
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 TextButton(onClick = { returnFromDetails() }) { Text("← Voltar") }
                                                 Text("DETALHES", color = Purple, fontWeight = FontWeight.Bold)
@@ -2253,17 +2276,8 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             }
-                            "Estatísticas" -> {
-                                val watched = all.filter { it.status == "WATCHED" }
-                                val movies = all.count { it.mediaType == "movie" }
-                                val shows = all.count { it.mediaType == "tv" }
-                                                                LazyColumn(state = statisticsState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-                                    item { StatCard("Títulos na coleção", all.size.toString(), "Todos os filmes e séries salvos") }
-                                    item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Box(Modifier.weight(1f)) { StatCard("Filmes", movies.toString(), "Na coleção") }; Box(Modifier.weight(1f)) { StatCard("Séries", shows.toString(), "Na coleção") } } }
-                                    item { StatCard("Concluídos", watched.size.toString(), "Marcados como assistidos") }
-                                    item { StatCard("Em andamento", all.count { it.status == "WATCHING" }.toString(), "Títulos que você está acompanhando") }
-                                    item { StatCard("Episódios registrados", all.sumOf { it.watchedEpisodes }.toString(), "Progresso salvo nas séries") }
-                                }
+                            "Insights" -> {
+                                CineVersoInsightsScreen(all, Modifier.weight(1f))
                             }
                             "Calendário" -> {
                                 val watched = all.filter { it.status == "WATCHED" && it.watchedAt != null }.sortedByDescending { it.watchedAt }
@@ -2588,14 +2602,14 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             NavigationBarItem(
-                                selected = page in listOf("Estatísticas", "Calendário", "Config."),
+                                selected = page in listOf("Insights", "Calendário", "Config."),
                                 onClick = { moreMenu = true },
                                 icon = { Text("•••", color = Muted, fontSize = 18.sp) },
                                 label = { Text("Mais", fontSize = 9.sp) }
                             )
                             Box {
                                 DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
-                                    listOf("Estatísticas", "Calendário", "Config.").forEach { destination ->
+                                    listOf("Insights", "Calendário", "Config.").forEach { destination ->
                                         DropdownMenuItem(text = { Text(destination) }, onClick = { navigateTo(destination); moreMenu = false })
                                     }
                                 }

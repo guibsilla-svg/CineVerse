@@ -195,6 +195,12 @@ object TmdbClient {
         return selectedBand.random()
     }
 
+    suspend fun cinematicBackdrop(id: Int, type: String, credential: String): String? {
+        val endpoint = if (type == "tv") "tv" else "movie"
+        return requestObject("/$endpoint/$id", credential, mapOf("language" to "pt-BR"))
+            .optString("backdrop_path").takeIf { it.startsWith("/") }
+    }
+
     suspend fun shareCardDetails(id: Int, type: String, credential: String): TmdbShareCardDetails {
         val endpoint = if (type == "tv") "tv" else "movie"
         val (details, credits, images) = coroutineScope {
