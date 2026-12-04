@@ -586,10 +586,12 @@ class MainActivity : ComponentActivity() {
             val backupExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { destination ->
                 if (destination != null) lifecycleScope.launch {
                     runCatchingCancellable {
-                        val json = CineVersoBackup.create(
-                            all, favorites, ignoredFranchiseIds, intelligenceFeedback,
-                            intelligenceFeedbackMeta, homeOrder, featuredTitle
-                        )
+                        val json = withContext(Dispatchers.Default) {
+                            CineVersoBackup.create(
+                                all, favorites, ignoredFranchiseIds, intelligenceFeedback,
+                                intelligenceFeedbackMeta, homeOrder, featuredTitle
+                            )
+                        }
                         withContext(Dispatchers.IO) {
                             contentResolver.openOutputStream(destination)?.bufferedWriter()?.use { it.write(json) }
                                 ?: throw java.io.IOException("Não foi possível gravar o arquivo.")
@@ -621,7 +623,7 @@ class MainActivity : ComponentActivity() {
                                 output.toString(Charsets.UTF_8.name())
                             }
                         }
-                        val backup = CineVersoBackup.parse(raw)
+                        val backup = withContext(Dispatchers.Default) { CineVersoBackup.parse(raw) }
                         val restoredIds = mutableMapOf<Long, Long>()
                         var added = 0
                         var updated = 0
