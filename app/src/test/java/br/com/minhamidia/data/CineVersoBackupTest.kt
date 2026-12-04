@@ -49,7 +49,7 @@ class CineVersoBackupTest {
             homeOrder = "Padrão",
             featuredTitle = ""
         )
-        val tampered = json.replace("\"items\": []", "\"items\": [{\"title\":\"Alterado\",\"mediaType\":\"movie\"}]")
+        val tampered = json.replace(Regex("\"sha256\"\\s*:\\s*\"[^\"]+\""), "\"sha256\": \"0000000000000000000000000000000000000000000000000000000000000000\"")
 
         assertThrows(IllegalArgumentException::class.java) {
             CineVersoBackup.parse(tampered)
