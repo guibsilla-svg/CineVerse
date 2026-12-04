@@ -64,6 +64,7 @@ import br.com.minhamidia.data.TmdbClient
 import br.com.minhamidia.data.TmdbIntelligenceMetadata
 import br.com.minhamidia.data.TmdbFranchise
 import br.com.minhamidia.data.TmdbResult
+import br.com.minhamidia.data.CineVersoBackup
 import br.com.minhamidia.intelligence.CineVersoIntelligence
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
@@ -581,6 +582,68 @@ class MainActivity : ComponentActivity() {
             var intelligenceRefreshToken by remember { mutableIntStateOf(0) }
             var intelligenceFeedback by remember { mutableStateOf(prefs.getStringSet("intelligence_feedback", emptySet())?.toSet().orEmpty()) }
             var intelligenceFeedbackMeta by remember { mutableStateOf(prefs.getStringSet("intelligence_feedback_meta", emptySet())?.toSet().orEmpty()) }
+            val backupExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { destination ->
+                if (destination != null) lifecycleScope.launch {
+                    runCatchingCancellable {
+                        val json = CineVersoBackup.create(
+                            all, favorites, ignoredFranchiseIds, intelligenceFeedback,
+                            intelligenceFeedbackMeta, homeOrder, featuredTitle
+                        )
+                        withContext(Dispatchers.IO) {
+                            contentResolver.openOutputStream(destination)?.bufferedWriter()?.use { it.write(json) }
+                                ?: throw java.io.IOException("Não foi possível gravar o arquivo.")
+                        }
+                    }.onSuccess {
+                        Toast.makeText(this@MainActivity, "Backup CineVerso exportado com sucesso.", Toast.LENGTH_LONG).show()
+                    }.onFailure { error ->
+                        Toast.makeText(this@MainActivity, "Falha ao exportar backup: ${error.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            val backupImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { source ->
+                if (source != null) lifecycleScope.launch {
+                    runCatchingCancellable {
+                        val raw = withContext(Dispatchers.IO) {
+                            contentResolver.openInputStream(source)?.bufferedReader()?.use { it.readText() }
+                                ?: throw java.io.IOException("Não foi possível ler o arquivo.")
+                        }
+                        val backup = CineVersoBackup.parse(raw)
+                        val restoredIds = mutableMapOf<Long, Long>()
+                        var added = 0
+                        var updated = 0
+                        backup.items.forEach { imported ->
+                            val existing = imported.tmdbId?.let { dao.findByTmdbId(it, imported.mediaType) }
+                                ?: if (imported.tmdbId == null) dao.findLocalByTitle(imported.title, imported.mediaType) else null
+                            val actualId = if (existing != null) {
+                                dao.insert(imported.copy(id = existing.id))
+                                updated++
+                                existing.id
+                            } else {
+                                dao.insert(imported.copy(id = 0L)).also { added++ }
+                            }
+                            if (imported.id > 0L) restoredIds[imported.id] = actualId
+                        }
+                        val restoredFavorites = backup.favorites.mapTo(mutableSetOf()) { key ->
+                            key.toLongOrNull()?.let { restoredIds[it]?.toString() ?: key } ?: key
+                        }
+                        favorites = favorites + restoredFavorites
+                        prefs.edit().putStringSet("favorites", favorites).apply()
+                        ignoredFranchiseIds = ignoredFranchiseIds + backup.ignoredFranchiseIds
+                        prefs.edit().putStringSet("ignored_franchise_ids", ignoredFranchiseIds).apply()
+                        intelligenceFeedback = intelligenceFeedback + backup.intelligenceFeedback
+                        prefs.edit().putStringSet("intelligence_feedback", intelligenceFeedback).apply()
+                        intelligenceFeedbackMeta = intelligenceFeedbackMeta + backup.intelligenceFeedbackMeta
+                        prefs.edit().putStringSet("intelligence_feedback_meta", intelligenceFeedbackMeta).apply()
+                        backup.homeOrder?.let { homeOrder = it; prefs.edit().putString("home_order", it).apply() }
+                        backup.featuredTitle?.let { featuredTitle = it; prefs.edit().putString("featured_title", it).apply() }
+                        "Restaurados: $added novos e $updated atualizados."
+                    }.onSuccess { summary ->
+                        Toast.makeText(this@MainActivity, "Backup restaurado. $summary", Toast.LENGTH_LONG).show()
+                    }.onFailure { error ->
+                        Toast.makeText(this@MainActivity, "Não foi possível restaurar: ${error.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
             var showIntelligenceResetDialog by remember { mutableStateOf(false) }
             val intelligenceFeedbackCandidates = remember(intelligenceFeedbackMeta) {
                 intelligenceFeedbackMeta.mapNotNull { raw ->
@@ -2330,13 +2393,15 @@ class MainActivity : ComponentActivity() {
                                 Divider(color = Muted.copy(alpha = .25f))
                                 Text("TRÊS CENAS PARA SUA INDICAÇÃO", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Text("Ao gerar uma indicação, o CineVerso permite escolher primeiro um banner horizontal no Google Imagens e depois três capturas reais de cenas. As imagens selecionadas são usadas temporariamente na composição; não são adicionadas à galeria nem substituídas por pôsteres ou artes promocionais.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
-                                OutlinedButton(onClick = {
-                                    val json = JSONArray()
-                                    all.forEach { m -> json.put(JSONObject().put("title", m.title).put("tmdbId", m.tmdbId).put("mediaType", m.mediaType).put("year", m.year).put("posterPath", m.posterPath).put("overview", m.overview).put("status", m.status).put("rating", m.rating).put("watchedAt", m.watchedAt).put("runtimeMinutes", m.runtimeMinutes).put("genres", m.genres).put("totalSeasons", m.totalSeasons).put("watchedEpisodes", m.watchedEpisodes).put("totalEpisodes", m.totalEpisodes).put("releaseDate", m.releaseDate).put("seasonProgress", m.seasonProgress).put("sortOrder", m.sortOrder).put("tmdbVoteAverage", m.tmdbVoteAverage).put("imdbRating", m.imdbRating).put("personalRating", m.personalRating).put("franchiseId", m.franchiseId).put("franchiseName", m.franchiseName)) }
-                                    val send = Intent(Intent.ACTION_SEND).apply { type = "application/json"; putExtra(Intent.EXTRA_SUBJECT, "Backup CineVerso"); putExtra(Intent.EXTRA_TEXT, json.toString(2)) }
-                                    startActivity(Intent.createChooser(send, "Exportar backup CineVerso"))
-                                }, modifier = Modifier.fillMaxWidth()) { Text("Exportar backup JSON") }
-                                Text("O backup contém os dados da coleção. Guarde o arquivo em local seguro.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                                OutlinedButton(
+                                    onClick = { backupExportPicker.launch("cineverso-backup-${java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT).format(java.util.Date())}.json") },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Exportar backup completo") }
+                                OutlinedButton(
+                                    onClick = { backupImportPicker.launch(arrayOf("application/json", "text/*")) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Restaurar backup") }
+                                Text("Inclui coleção, notas, status, progresso por episódio, favoritos, preferências e aprendizado do Intelligence. A restauração mescla os registros com os dados existentes, sem apagar sua coleção. A chave da API não é incluída.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
                                 Text("ALERTAS DE ESTREIAS E EPISÓDIOS", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Text("O CineVerso verifica a cada 12 horas os próximos episódios das séries marcadas como Tô assistindo e as estreias dos filmes em Quero assistir. Os avisos de episódios cobrem hoje e os próximos dois dias; os de filmes, os próximos sete dias. As datas dependem das informações disponíveis no TMDB.", color = Muted, fontSize = 12.sp)
                                 OutlinedButton(onClick = { if (android.os.Build.VERSION.SDK_INT >= 33) notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }, modifier = Modifier.fillMaxWidth()) { Text("Ativar permissão de notificações") }
