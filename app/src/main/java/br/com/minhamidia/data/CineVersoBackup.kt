@@ -80,6 +80,7 @@ object CineVersoBackup {
         }
         JSONObject.NULL -> "null"
         is String -> JSONObject.quote(value)
+        is Number -> value.toString().toBigDecimal().stripTrailingZeros().toPlainString()
         else -> value.toString()
     }
 
