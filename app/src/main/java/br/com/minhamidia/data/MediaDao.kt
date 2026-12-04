@@ -24,6 +24,8 @@ interface MediaDao {
     suspend fun count(): Int
     @Query("SELECT * FROM media WHERE tmdbId = :tmdbId AND mediaType = :type LIMIT 1")
     suspend fun findByTmdbId(tmdbId: Int, type: String): MediaItem?
+    @Query("SELECT * FROM media WHERE title = :title COLLATE NOCASE AND mediaType = :type AND tmdbId IS NULL LIMIT 1")
+    suspend fun findLocalByTitle(title: String, type: String): MediaItem?
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: MediaItem): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE)
