@@ -605,8 +605,21 @@ class MainActivity : ComponentActivity() {
                 if (source != null) lifecycleScope.launch {
                     runCatchingCancellable {
                         val raw = withContext(Dispatchers.IO) {
-                            contentResolver.openInputStream(source)?.bufferedReader()?.use { it.readText() }
+                            val input = contentResolver.openInputStream(source)
                                 ?: throw java.io.IOException("Não foi possível ler o arquivo.")
+                            input.use { stream ->
+                                val output = java.io.ByteArrayOutputStream()
+                                val buffer = ByteArray(8192)
+                                var total = 0
+                                while (true) {
+                                    val count = stream.read(buffer)
+                                    if (count < 0) break
+                                    total += count
+                                    if (total > 25 * 1024 * 1024) throw java.io.IOException("O arquivo excede o limite de 25 MB.")
+                                    output.write(buffer, 0, count)
+                                }
+                                output.toString(Charsets.UTF_8.name())
+                            }
                         }
                         val backup = CineVersoBackup.parse(raw)
                         val restoredIds = mutableMapOf<Long, Long>()
