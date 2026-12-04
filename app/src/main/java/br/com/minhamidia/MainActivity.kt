@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.room.withTransaction
 import androidx.lifecycle.lifecycleScope
 import br.com.minhamidia.data.AppDatabase
 import br.com.minhamidia.data.MediaItem
@@ -611,17 +612,19 @@ class MainActivity : ComponentActivity() {
                         val restoredIds = mutableMapOf<Long, Long>()
                         var added = 0
                         var updated = 0
-                        backup.items.forEach { imported ->
-                            val existing = imported.tmdbId?.let { dao.findByTmdbId(it, imported.mediaType) }
-                                ?: if (imported.tmdbId == null) dao.findLocalByTitle(imported.title, imported.mediaType) else null
-                            val actualId = if (existing != null) {
-                                dao.insert(imported.copy(id = existing.id))
-                                updated++
-                                existing.id
-                            } else {
-                                dao.insert(imported.copy(id = 0L)).also { added++ }
+                        AppDatabase.get(this@MainActivity).withTransaction {
+                            backup.items.forEach { imported ->
+                                val existing = imported.tmdbId?.let { dao.findByTmdbId(it, imported.mediaType) }
+                                    ?: if (imported.tmdbId == null) dao.findLocalByTitle(imported.title, imported.mediaType) else null
+                                val actualId = if (existing != null) {
+                                    dao.insert(imported.copy(id = existing.id))
+                                    updated++
+                                    existing.id
+                                } else {
+                                    dao.insert(imported.copy(id = 0L)).also { added++ }
+                                }
+                                if (imported.id > 0L) restoredIds[imported.id] = actualId
                             }
-                            if (imported.id > 0L) restoredIds[imported.id] = actualId
                         }
                         val restoredFavorites = backup.favorites.mapTo(mutableSetOf()) { key ->
                             key.toLongOrNull()?.let { restoredIds[it]?.toString() ?: key } ?: key
