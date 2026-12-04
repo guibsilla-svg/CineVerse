@@ -40,7 +40,7 @@ object CineVersoBackup {
         val root = JSONObject()
             .put("format", FORMAT)
             .put("schemaVersion", VERSION)
-            .put("sha256", sha256(payload.toString()))
+            .put("sha256", sha256(canonicalJson(payload)))
             .put("payload", payload)
         return root.toString(2)
     }
@@ -52,7 +52,7 @@ object CineVersoBackup {
         val version = root.optInt("schemaVersion", -1)
         require(version in 1..VERSION) { "Versão de backup incompatível: $version." }
         val payload = root.optJSONObject("payload") ?: throw IllegalArgumentException("Conteúdo do backup ausente.")
-        require(root.optString("sha256") == sha256(payload.toString())) { "A integridade do backup não confere. O arquivo pode estar corrompido." }
+        require(root.optString("sha256") == sha256(canonicalJson(payload))) { "A integridade do backup não confere. O arquivo pode estar corrompido." }
         val array = payload.optJSONArray("items") ?: throw IllegalArgumentException("Backup sem coleção.")
         require(array.length() <= 100_000) { "O backup contém registros demais." }
         val items = (0 until array.length()).map { index ->
@@ -69,6 +69,18 @@ object CineVersoBackup {
             homeOrder = prefs.optString("homeOrder").takeIf { it.isNotBlank() },
             featuredTitle = prefs.optString("featuredTitle").takeIf { it.isNotBlank() }
         )
+    }
+
+    private fun canonicalJson(value: Any?): String = when (value) {
+        is JSONObject -> value.keys().asSequence().toList().sorted().joinToString(
+            prefix = "{", postfix = "}"
+        ) { key -> JSONObject.quote(key) + ":" + canonicalJson(value.get(key)) }
+        is JSONArray -> (0 until value.length()).joinToString(prefix = "[", postfix = "]") {
+            canonicalJson(value.get(it))
+        }
+        JSONObject.NULL -> "null"
+        is String -> JSONObject.quote(value)
+        else -> value.toString()
     }
 
     private fun sha256(value: String): String {
