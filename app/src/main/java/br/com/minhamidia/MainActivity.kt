@@ -1135,7 +1135,7 @@ class MainActivity : ComponentActivity() {
                                     "Minha lista" -> "MINHA LISTA"
                                     "Detalhes" -> "DETALHES"
                                     "Intelligence" -> "INTELLIGENCE"
-                                    "Insights" -> "ESTATÍSTICAS"
+                                    "Insights" -> "CINEVERSO INSIGHTS"
                                     "Calendário" -> "CALENDÁRIO"
                                     "Franquias" -> "FRANQUIAS"
                                     "Roleta" -> "ROLETA"
