@@ -45,6 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
@@ -2317,15 +2318,36 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
-                                    Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Row(
+                                        Modifier.fillMaxWidth().height(44.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text("Filmes e séries", color = Color(0xFFD5B8F0), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                         var filterMenu by remember { mutableStateOf(false) }
-                                        Box(Modifier.size(34.dp).clickable { filterMenu = true }, contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                Icons.Filled.FilterList,
-                                                contentDescription = "Filtrar Minha Lista",
-                                                tint = if (yearFilter != "Todos" || categoryFilter != "TODOS" || sortMode != "Inclusão (mais recente)") Purple else Muted,
-                                                modifier = Modifier.size(20.dp)
-                                            )
+                                        val hasActiveFilters = yearFilter != "Todos" || categoryFilter != "TODOS" || sortMode != "Inclusão (mais recente)"
+                                        Box {
+                                            Row(
+                                                Modifier
+                                                    .clip(RoundedCornerShape(9.dp))
+                                                    .background(Color(0xFF30233D))
+                                                    .clickable { filterMenu = true }
+                                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Filled.FilterList,
+                                                    contentDescription = null,
+                                                    tint = if (hasActiveFilters) Color(0xFFD5A5FF) else Color(0xFFD7B5F5),
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Text("Filtros", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                                if (hasActiveFilters) {
+                                                    Box(Modifier.size(6.dp).background(Color(0xFFD5A5FF), RoundedCornerShape(50)))
+                                                }
+                                                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = Color(0xFFD7B5F5), modifier = Modifier.size(15.dp))
+                                            }
                                             DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
                                                 DropdownMenuItem(text = { Text("TIPO DE CONTEÚDO", color = Purple, fontWeight = FontWeight.Bold) }, onClick = {}, enabled = false)
                                                 listOf("TODOS" to "Todos", "FILMES" to "Filmes", "SÉRIES" to "Séries").forEach { (value, label) ->
@@ -2352,9 +2374,8 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             }
                                         }
-                                        Text("Filtrar", color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
                                     }
-                                    Text("${visible.size} títulos na Minha Lista.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+                                    Text("${visible.size} títulos na Minha Lista.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
                                 }
 
                                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
