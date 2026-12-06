@@ -1165,7 +1165,7 @@ class MainActivity : ComponentActivity() {
                             "Explorar" -> {
                                 Column(Modifier.weight(1f)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        CineCineFilterChip(selected = exploreType == "movie", onClick = { exploreType = "movie" }, label = { Text("Filmes") })
+                                        CineFilterChip(selected = exploreType == "movie", onClick = { exploreType = "movie" }, label = { Text("Filmes") })
                                         CineFilterChip(selected = exploreType == "tv", onClick = { exploreType = "tv" }, label = { Text("Séries") })
                                     }
                                     Spacer(Modifier.height(8.dp))
@@ -1547,7 +1547,7 @@ class MainActivity : ComponentActivity() {
                                                 },
                                                 modifier = Modifier.fillMaxWidth(),
                                                 enabled = !sharingRecommendation,
-                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC29AFF))
+                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF5E35B1), contentColor = Color.White)
                                             ) {
                                                 if (sharingRecommendation) {
                                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -3017,7 +3017,7 @@ private fun ExploreMediaCard(item: TmdbResult, savedMedia: MediaItem?, modifier:
     }
 }
 @Composable
-private fun CineCineFilterChip(
+private fun CineFilterChip(
     selected: Boolean,
     onClick: () -> Unit,
     enabled: Boolean = true,
