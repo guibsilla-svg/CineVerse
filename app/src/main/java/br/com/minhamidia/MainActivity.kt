@@ -2312,7 +2312,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                                 Divider()
                                                 DropdownMenuItem(text = { Text("DÉCADA DE LANÇAMENTO", color = Purple, fontWeight = FontWeight.Bold) }, onClick = {}, enabled = false)
-                                                listOf("Todos", "2020–2029", "2010–2019", "2000–2009", "1990–1999", "1980–1989", "Antes de 1980").forEach { decade ->
+                                                listOf("Todos", "2020–2029", "2010–2019", "2000–2009", "1990–1999", "1980–1989", "1970–1979", "1960–1969", "1950–1959", "Antes de 1950").forEach { decade ->
                                                     DropdownMenuItem(
                                                         text = { Text((if (yearFilter == decade) "✓ " else "") + decade) },
                                                         onClick = { yearFilter = decade; filterMenu = false }
@@ -3095,6 +3095,10 @@ private fun yearMatches(year: String, period: String): Boolean {
     return when (period) {
         "2020–atual" -> value in 2020..current
         "2020–2029" -> value in 2020..2029
+        "1970–1979" -> value in 1970..1979
+        "1960–1969" -> value in 1960..1969
+        "1950–1959" -> value in 1950..1959
+        "Antes de 1950" -> value < 1950
         "2010–2019" -> value in 2010..2019
         "2000–2009" -> value in 2000..2009
         "1990–1999" -> value in 1990..1999
