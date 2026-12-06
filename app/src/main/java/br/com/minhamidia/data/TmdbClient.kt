@@ -105,6 +105,35 @@ object TmdbClient {
     suspend fun trendingShows(credential: String): List<TmdbResult> =
         request("/trending/tv/week", credential, mapOf("language" to "pt-BR"))
 
+    /** Catalog titles with a published release date and availability in Brazil. */
+    suspend fun availableOnStreaming(type: String, credential: String, page: Int = 1): List<TmdbResult> {
+        val media = if (type == "tv") "tv" else "movie"
+        val dateKey = if (media == "tv") "first_air_date" else "primary_release_date"
+        val params = mutableMapOf(
+            "language" to "pt-BR",
+            "watch_region" to "BR",
+            "with_watch_monetization_types" to "flatrate|free|ads|rent|buy",
+            "sort_by" to "popularity.desc",
+            "include_adult" to "false",
+            "vote_count.gte" to "10",
+            "page" to page.coerceIn(1, 500).toString(),
+            "${dateKey}.lte" to java.time.LocalDate.now().toString()
+        )
+        return request("/discover/$media", credential, params)
+    }
+
+    suspend fun isAvailableOnStreaming(id: Int, type: String, credential: String, region: String = "BR"): Boolean {
+        if (id <= 0) return false
+        val media = if (type == "tv") "tv" else "movie"
+        val country = requestObject("/$media/$id/watch/providers", credential, mapOf("language" to "pt-BR"))
+            .optJSONObject("results")
+            ?.optJSONObject(region)
+            ?: return false
+        return listOf("flatrate", "free", "ads", "rent", "buy").any { key ->
+            (country.optJSONArray(key)?.length() ?: 0) > 0
+        }
+    }
+
     suspend fun popularMovies(credential: String): List<TmdbResult> =
         request("/movie/popular", credential, mapOf("language" to "pt-BR"))
 
@@ -115,6 +144,18 @@ object TmdbClient {
 
     suspend fun catalog(type: String, category: String, page: Int, genreId: Int?, credential: String, yearPeriod: String = "Todos"): List<TmdbResult> {
         val mediaType = if (type == "tv") "tv" else "movie"
+        if (category == "upcoming") {
+            val dateKey = if (mediaType == "tv") "first_air_date" else "primary_release_date"
+            val futureParams = mutableMapOf(
+                "language" to "pt-BR",
+                "include_adult" to "false",
+                "sort_by" to "popularity.desc",
+                "page" to page.coerceIn(1, 500).toString(),
+                "${dateKey}.gte" to java.time.LocalDate.now().toString()
+            )
+            if (genreId != null) futureParams["with_genres"] = genreId.toString()
+            return request("/discover/$mediaType", credential, futureParams)
+        }
         val endpoint = when (category) {
             "popular" -> "/$mediaType/popular"
             "top_rated" -> "/$mediaType/top_rated"
@@ -442,9 +483,13 @@ object TmdbClient {
         directorIds: List<Int>
     ): Map<String, String> {
         val media = if (type == "tv") "tv" else "movie"
+        val dateKey = if (media == "tv") "first_air_date" else "primary_release_date"
         val params = mutableMapOf(
             "language" to "pt-BR", "sort_by" to "popularity.desc",
-            "include_adult" to "false", "vote_count.gte" to "10", "page" to "1"
+            "include_adult" to "false", "vote_count.gte" to "10", "page" to "1",
+            "watch_region" to "BR",
+            "with_watch_monetization_types" to "flatrate|free|ads|rent|buy",
+            "${dateKey}.lte" to java.time.LocalDate.now().toString()
         )
         if (genreIds.isNotEmpty()) params["with_genres"] = genreIds.distinct().take(3).joinToString("|")
         if (languages.isNotEmpty()) params["with_original_language"] = languages.distinct().take(3).joinToString("|")
