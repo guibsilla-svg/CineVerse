@@ -1466,7 +1466,7 @@ class MainActivity : ComponentActivity() {
                                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                             Text(
                                                                 if (completed) "Franquia concluída" else "${progress}% concluída",
-                                                                color = if (completed) Color(0xFF65D6A0) else Lavender,
+                                                                color = if (completed) Color(0xFF65D6A0) else Color(0xFFD0B2FF),
                                                                 fontSize = 12.sp,
                                                                 fontWeight = FontWeight.Bold
                                                             )
@@ -1496,14 +1496,15 @@ class MainActivity : ComponentActivity() {
                                                                             contentScale = ContentScale.Crop
                                                                         )
                                                                         if (saved?.status == "WATCHED") {
-                                                                            Icon(
-                                                                                Icons.Default.CheckCircle,
-                                                                                contentDescription = "Assistido",
-                                                                                tint = Color(0xFF65D6A0),
+                                                                            Text(
+                                                                                "✓",
+                                                                                color = Color(0xFF65D6A0),
+                                                                                fontSize = 15.sp,
+                                                                                fontWeight = FontWeight.ExtraBold,
                                                                                 modifier = Modifier.align(Alignment.TopEnd)
                                                                                     .padding(6.dp)
-                                                                                    .size(22.dp)
-                                                                                    .background(Night.copy(alpha = .75f), CircleShape)
+                                                                                    .background(Night.copy(alpha = .82f), RoundedCornerShape(50))
+                                                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
                                                                             )
                                                                         }
                                                                     }
