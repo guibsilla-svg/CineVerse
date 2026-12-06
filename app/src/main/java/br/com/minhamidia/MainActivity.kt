@@ -346,11 +346,9 @@ class MainActivity : ComponentActivity() {
                     downloadAndInstallUpdate(release.second, release.first)
                 }
             }
-            var themeName by remember { mutableStateOf(prefs.getString("cine_theme", "Uva") ?: "Uva") }
-            var lightTheme by remember { mutableStateOf(prefs.getBoolean("cine_theme_light", false)) }
-            activeThemeName = themeName
-            activeThemeLight = lightTheme
-            val palette = cinePalette(themeName, lightTheme)
+            activeThemeName = "Uva"
+            activeThemeLight = false
+            val palette = cinePalette("Uva", false)
             var homeOrder by remember { mutableStateOf(prefs.getString("home_order", "Padrão") ?: "Padrão") }
             var featuredTitle by remember { mutableStateOf(prefs.getString("featured_title", "") ?: "") }
             var verifiedFeaturedKey by remember { mutableStateOf("") }
@@ -1201,7 +1199,6 @@ class MainActivity : ComponentActivity() {
                                 androidx.compose.foundation.Image(
                                     painter = painterResource(id = R.drawable.cineverse_logo_horizontal),
                                     contentDescription = "CineVerso",
-                                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Purple),
                                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                                     modifier = Modifier.width(210.dp).height(52.dp)
                                 )
@@ -2730,47 +2727,6 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("Verificar alertas agora") }
                                 if (notificationFeedback.isNotBlank()) Text(notificationFeedback, color = Muted, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
-                                Divider(color = Muted.copy(alpha = .25f))
-                                Text("TEMAS", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("Personalize as cores do CineVerso. A escolha fica salva neste aparelho.", color = Muted, fontSize = 12.sp)
-                                Text("APARÊNCIA", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf("Escuro", "Claro").forEach { mode ->
-                                        val selected = (mode == "Claro") == lightTheme
-                                        androidx.compose.material3.OutlinedButton(
-                                            onClick = {
-                                                lightTheme = mode == "Claro"
-                                                activeThemeLight = lightTheme
-                                                prefs.edit().putBoolean("cine_theme_light", lightTheme).apply()
-                                            },
-                                            modifier = Modifier.weight(1f),
-                                            colors = ButtonDefaults.outlinedButtonColors(
-                                                containerColor = if (selected) palette.third else Color.Transparent,
-                                                contentColor = if (selected) AdaptiveContent else TextMain
-                                            ),
-                                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) palette.third else Muted.copy(alpha = .45f))
-                                        ) { Text(mode) }
-                                    }
-                                }
-                                listOf("Uva", "Safira", "Rubi", "Esmeralda", "Âmbar").forEach { option ->
-                                    Row(
-                                        Modifier.fillMaxWidth()
-                                            .background(if (themeName == option) palette.second else Color.Transparent, RoundedCornerShape(12.dp))
-                                            .clickable {
-                                                themeName = option
-                                                activeThemeName = option
-                                                prefs.edit().putString("cine_theme", option).apply()
-                                            }
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(Modifier.size(22.dp).background(cinePalette(option).third, RoundedCornerShape(50)))
-                                        Spacer(Modifier.width(12.dp))
-                                        Text(option, color = TextMain, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                                        if (themeName == option) Text("ATIVO", color = cinePalette(option).third, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                }
                             }
 
                             else -> {
@@ -3133,8 +3089,7 @@ class MainActivity : ComponentActivity() {
                                                 androidx.compose.foundation.Image(
                                                     painter = painterResource(id = R.drawable.cineverse_logo_horizontal),
                                                     contentDescription = "Girar roleta CineVerso",
-                                                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Purple),
-                                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp).height(42.dp)
                                                 )
                                             }
