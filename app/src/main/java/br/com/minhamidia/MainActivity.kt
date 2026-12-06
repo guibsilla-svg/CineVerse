@@ -16,6 +16,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -466,6 +467,7 @@ class MainActivity : ComponentActivity() {
             var exploreFranchisePage by remember { mutableStateOf(0) }
             var exploreFranchisesCanLoadMore by remember { mutableStateOf(true) }
             val exploreListState = rememberLazyListState()
+            val homeScrollState = rememberScrollState()
             val exploreFranchiseCatalogState = rememberLazyListState()
             val exploreFranchiseMoviesState = rememberLazyListState()
             val searchResultsState = rememberLazyListState()
@@ -1120,6 +1122,9 @@ class MainActivity : ComponentActivity() {
             } else {
                 myListListState.firstVisibleItemIndex == 0 && myListListState.firstVisibleItemScrollOffset == 0
             }
+            val availableListDecades = all.mapNotNull { it.year.toIntOrNull()?.takeIf { year -> year > 0 } }
+                .map { (it / 10) * 10 }.distinct().sortedDescending()
+            val listDecadeOptions = listOf("Todos") + availableListDecades.map { decade -> "$decade–${decade + 9}" }
             val exploreHeaderVisible = when {
                 selectedExploreFranchise != null ->
                     exploreFranchiseMoviesState.firstVisibleItemIndex == 0 && exploreFranchiseMoviesState.firstVisibleItemScrollOffset == 0
@@ -1151,7 +1156,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme(primary = palette.third, onPrimary = Color.White, secondary = PurpleSecondary, onSecondary = Color.White, secondaryContainer = PurpleSecondary, onSecondaryContainer = Color.White, tertiary = Color(0xFF39C99A), onTertiary = Color(0xFF07140F), background = palette.first, surface = palette.second, surfaceVariant = Color(0xFF292039), onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted)) {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = palette.first) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-                        if (page != "Minha lista" && (page != "Explorar" || exploreHeaderVisible)) {
+                        if (page != "Minha lista" && page != "Detalhes" && (page != "Explorar" || exploreHeaderVisible) && (page != "Início" || homeScrollState.value == 0)) {
                             Box(
                                 Modifier.fillMaxWidth().height(56.dp),
                                 contentAlignment = Alignment.Center
@@ -1184,6 +1189,7 @@ class MainActivity : ComponentActivity() {
                         when (page) {
                             "Explorar" -> {
                                 Column(Modifier.weight(1f)) {
+                                    if (exploreHeaderVisible) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                         CineFilterChip(selected = exploreType == "movie", onClick = { exploreType = "movie" }, label = { Text("Filmes") })
                                         CineFilterChip(selected = exploreType == "tv", onClick = { exploreType = "tv" }, label = { Text("Séries") })
@@ -1203,9 +1209,9 @@ class MainActivity : ComponentActivity() {
                                     )
                                     Spacer(Modifier.height(8.dp))
                                     Text(if (exploreQuery.isBlank()) "DESCUBRA MAIS" else "RESULTADOS DA BUSCA", color = Purple, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, letterSpacing = 1.sp)
-                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         listOf("Em alta" to "trending", "Populares" to "popular", "Mais bem avaliados" to "top_rated", "Em breve" to "upcoming", "Franquias" to "franchises").forEach { (label, value) ->
-                                            CineFilterChip(selected = exploreCategory == value, onClick = { if (value == "franchises" && exploreCategory != "franchises") { previousExploreCategory = exploreCategory; exploreFranchises = emptyList(); exploreFranchisePage = 0; exploreFranchisesCanLoadMore = true }; exploreCategory = value; selectedExploreFranchise = null; exploreCatalogLoadedKey = "" }, label = { Text(label, fontSize = 11.sp) })
+                                            CineFilterChip(selected = exploreCategory == value, onClick = { if (value == "franchises" && exploreCategory != "franchises") { previousExploreCategory = exploreCategory; exploreFranchises = emptyList(); exploreFranchisePage = 0; exploreFranchisesCanLoadMore = true }; exploreCategory = value; selectedExploreFranchise = null; exploreCatalogLoadedKey = "" }, label = { Text(label, fontSize = 9.sp) })
                                         }
                                     }
                                     var exploreGenreMenu by remember { mutableStateOf(false) }
@@ -1225,6 +1231,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     }
                                     Spacer(Modifier.height(8.dp))
+                                    }
                                     if (exploreCategory == "franchises") {
                                         if (selectedExploreFranchise == null) {
                                             Button(onClick = { exploreCategory = previousExploreCategory; selectedExploreFranchise = null; exploreCatalogLoadedKey = "" }) {
@@ -1238,7 +1245,7 @@ class MainActivity : ComponentActivity() {
                                             } else if (exploreError.isNotBlank() && exploreFranchises.isEmpty()) {
                                                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text(exploreError, color = Muted) }
                                             } else {
-                                                LazyColumn(state = exploreFranchiseCatalogState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                                                LazyColumn(state = exploreFranchiseCatalogState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = 22.dp)) {
                                                     items(exploreFranchises, key = { "franchise-${it.id}" }) { franchise ->
                                                         val today = java.time.LocalDate.now().toString()
                                                         val releasedParts = franchise.parts.filter { part ->
@@ -1332,7 +1339,7 @@ class MainActivity : ComponentActivity() {
                                                 Text(selectedExploreFranchise!!.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)
                                             }
                                             Text("FILMES EM ORDEM DE LANÇAMENTO", color = Muted, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp)
-                                            LazyColumn(state = exploreFranchiseMoviesState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                                            LazyColumn(state = exploreFranchiseMoviesState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = 22.dp)) {
                                                 items(selectedExploreFranchise!!.parts.chunked(3), key = { row -> "franchise-films-${row.firstOrNull()?.id ?: 0}" }) { rowItems ->
                                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                                                         rowItems.forEach { item ->
@@ -1355,7 +1362,7 @@ class MainActivity : ComponentActivity() {
                                     } else if (exploreError.isNotBlank() && exploreResults.isEmpty()) {
                                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text(exploreError, color = Muted) }
                                     } else {
-                                        LazyColumn(state = exploreListState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                                        LazyColumn(state = exploreListState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = 22.dp)) {
                                             items(exploreResults.chunked(3), key = { row -> "explore-" + (row.firstOrNull()?.id ?: 0) }) { rowItems ->
                                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                                                     rowItems.forEach { item ->
@@ -1447,9 +1454,25 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 }
                                             }
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Button(onClick = { returnFromDetails() }) { Text("← Voltar") }
-                                                Text("DETALHES", color = Purple, fontWeight = FontWeight.Bold)
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                OutlinedButton(
+                                                    onClick = { returnFromDetails() },
+                                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                                    modifier = Modifier.height(38.dp)
+                                                ) { Text("← Voltar", fontSize = 12.sp) }
+                                                Text(
+                                                    "DETALHES",
+                                                    color = Purple,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 11.sp,
+                                                    letterSpacing = 1.sp,
+                                                    modifier = Modifier.background(Panel, RoundedCornerShape(8.dp))
+                                                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                                                )
                                             }
                                             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
                                                 if (!selectedTitle.posterPath.isNullOrBlank()) {
@@ -2266,43 +2289,48 @@ class MainActivity : ComponentActivity() {
                                     }
                                 } else {
                                 if (myListHeaderVisible) {
-                                    Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         listOf(Triple("Quero assistir", "▣", statusCounts["Quero assistir"] ?: 0), Triple("Tô assistindo", "▶", statusCounts["Tô assistindo"] ?: 0), Triple("Já assisti", "✓", statusCounts["Já assisti"] ?: 0)).forEach { (statusOption, symbol, count) ->
+                                            val selectedStatusColor by animateColorAsState(
+                                                targetValue = if (filter == statusOption) Purple else Panel,
+                                                animationSpec = tween(180),
+                                                label = "status-card"
+                                            )
+                                            val selected = filter == statusOption
                                             Column(
                                                 Modifier.weight(1f)
-                                                    .background(if (filter == statusOption) Purple else Panel, RoundedCornerShape(10.dp))
+                                                    .background(selectedStatusColor, RoundedCornerShape(10.dp))
                                                     .clickable { lastNormalListFilter = statusOption; filter = statusOption }
-                                                    .padding(horizontal = 8.dp, vertical = 7.dp),
-                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                                    .padding(horizontal = 7.dp, vertical = 5.dp),
+                                                verticalArrangement = Arrangement.spacedBy(1.dp)
                                             ) {
                                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Text(statusOption, color = if (filter == statusOption) Color.White else Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                                    Text(statusOption, color = if (selected) Color.White else Muted, fontSize = 8.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                                     if (statusOption == "Quero assistir") {
-                                                        Icon(Icons.Filled.Bookmark, contentDescription = "Quero assistir", tint = Color.White.copy(alpha = if (filter == statusOption) 1f else 0.72f), modifier = Modifier.size(14.dp))
+                                                        Icon(Icons.Filled.Bookmark, contentDescription = "Quero assistir", tint = Color.White.copy(alpha = if (selected) 1f else 0.72f), modifier = Modifier.size(13.dp))
                                                     } else {
-                                                        Text(symbol, color = Color.White.copy(alpha = if (filter == statusOption) 1f else 0.72f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                        Text(symbol, color = Color.White.copy(alpha = if (selected) 1f else 0.72f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                                     }
                                                 }
-                                                Text(count.toString(), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                                Text(count.toString(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, lineHeight = 18.sp)
                                                 Text(
                                                     "${statusMovieCounts[statusOption] ?: 0} filmes • ${statusSeriesCounts[statusOption] ?: 0} séries",
-                                                    color = Color.White.copy(alpha = if (filter == statusOption) 0.88f else 0.62f),
-                                                    fontSize = 8.sp,
+                                                    color = Color.White.copy(alpha = if (selected) 0.88f else 0.62f),
+                                                    fontSize = 7.5.sp,
                                                     maxLines = 1
                                                 )
                                             }
                                         }
                                     }
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         var filterMenu by remember { mutableStateOf(false) }
-                                        Box {
-                                            IconButton(onClick = { filterMenu = true }) {
-                                                Icon(
-                                                    Icons.Filled.FilterList,
-                                                    contentDescription = "Filtrar Minha Lista",
-                                                    tint = if (yearFilter != "Todos" || categoryFilter != "TODOS" || sortMode != "Inclusão (mais recente)") Purple else Muted
-                                                )
-                                            }
+                                        Box(Modifier.size(34.dp).clickable { filterMenu = true }, contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Filled.FilterList,
+                                                contentDescription = "Filtrar Minha Lista",
+                                                tint = if (yearFilter != "Todos" || categoryFilter != "TODOS" || sortMode != "Inclusão (mais recente)") Purple else Muted,
+                                                modifier = Modifier.size(20.dp)
+                                            )
                                             DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
                                                 DropdownMenuItem(text = { Text("TIPO DE CONTEÚDO", color = Purple, fontWeight = FontWeight.Bold) }, onClick = {}, enabled = false)
                                                 listOf("TODOS" to "Todos", "FILMES" to "Filmes", "SÉRIES" to "Séries").forEach { (value, label) ->
@@ -2313,7 +2341,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                                 Divider()
                                                 DropdownMenuItem(text = { Text("DÉCADA DE LANÇAMENTO", color = Purple, fontWeight = FontWeight.Bold) }, onClick = {}, enabled = false)
-                                                listOf("Todos", "2020–2029", "2010–2019", "2000–2009", "1990–1999", "1980–1989", "1970–1979", "1960–1969", "1950–1959", "Antes de 1950").forEach { decade ->
+                                                listDecadeOptions.forEach { decade ->
                                                     DropdownMenuItem(
                                                         text = { Text((if (yearFilter == decade) "✓ " else "") + decade) },
                                                         onClick = { yearFilter = decade; filterMenu = false }
@@ -2330,8 +2358,8 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                         Text("Filtrar", color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                                        CineFilterChip(selected = myListViewMode == "Grade", onClick = { myListViewMode = "Grade"; prefs.edit().putString("my_list_view_mode", "Grade").apply() }, label = { Text("Grade", fontSize = 10.sp) })
-                                        CineFilterChip(selected = myListViewMode == "Lista", onClick = { myListViewMode = "Lista"; prefs.edit().putString("my_list_view_mode", "Lista").apply() }, label = { Text("Lista", fontSize = 10.sp) })
+                                        CineFilterChip(selected = myListViewMode == "Grade", onClick = { myListViewMode = "Grade"; prefs.edit().putString("my_list_view_mode", "Grade").apply() }, label = { Text("Grade", fontSize = 9.sp) })
+                                        CineFilterChip(selected = myListViewMode == "Lista", onClick = { myListViewMode = "Lista"; prefs.edit().putString("my_list_view_mode", "Lista").apply() }, label = { Text("Lista", fontSize = 9.sp) })
                                     }
                                     Text("${visible.size} títulos na Minha Lista.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
                                 }
@@ -2340,9 +2368,9 @@ class MainActivity : ComponentActivity() {
                                     columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
                                     state = myListGridState,
                                     modifier = Modifier.weight(1f),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    contentPadding = PaddingValues(bottom = 12.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(11.dp),
+                                    verticalArrangement = Arrangement.spacedBy(9.dp),
+                                    contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = 22.dp)
                                 ) {
                                     items(visible, key = { it.id }) { media ->
                                         Box(Modifier.fillMaxWidth()) {
@@ -2393,8 +2421,8 @@ class MainActivity : ComponentActivity() {
                                     LazyColumn(
                                         state = myListListState,
                                         modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                        contentPadding = PaddingValues(bottom = 16.dp)
+                                        verticalArrangement = Arrangement.spacedBy(9.dp),
+                                        contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = 22.dp)
                                     ) {
                                         items(visible, key = { it.id }) { media ->
                                             Row(
@@ -2666,7 +2694,7 @@ class MainActivity : ComponentActivity() {
 
                             else -> {
                                 Column(
-                                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                                    Modifier.weight(1f).fillMaxWidth().verticalScroll(homeScrollState),
                                     verticalArrangement = Arrangement.spacedBy(14.dp)
                                 ) {
                                     val featured = all.firstOrNull { it.title == featuredTitle && it.status == "WATCHLIST" && it.tmdbId != null }
@@ -2833,6 +2861,13 @@ class MainActivity : ComponentActivity() {
                                 NavigationBarItem(
                                     selected = page == destination,
                                     onClick = { navigateTo(destination) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = Purple,
+                                        selectedTextColor = TextMain,
+                                        indicatorColor = Purple.copy(alpha = 0.18f),
+                                        unselectedIconColor = Muted,
+                                        unselectedTextColor = Muted
+                                    ),
                                     icon = {
                                         Text(
                                             when (destination) {
@@ -2851,6 +2886,13 @@ class MainActivity : ComponentActivity() {
                             NavigationBarItem(
                                 selected = page == "Config.",
                                 onClick = { navigateTo("Config.") },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Purple,
+                                    selectedTextColor = TextMain,
+                                    indicatorColor = Purple.copy(alpha = 0.18f),
+                                    unselectedIconColor = Muted,
+                                    unselectedTextColor = Muted
+                                ),
                                 icon = { Icon(Icons.Default.Settings, contentDescription = "Configurações", tint = if (page == "Config.") Purple else Muted) },
                                 label = { Text("Configurações", fontSize = 9.sp, maxLines = 1) },
                                 alwaysShowLabel = true
@@ -3184,6 +3226,7 @@ private fun CineFilterChip(
         selected = selected,
         onClick = onClick,
         enabled = enabled,
+        modifier = Modifier.height(32.dp),
         label = label,
         colors = FilterChipDefaults.filterChipColors(
             containerColor = Color(0xFF292039),
