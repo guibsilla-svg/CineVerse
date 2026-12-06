@@ -1760,9 +1760,32 @@ class MainActivity : ComponentActivity() {
                                                 Divider(color = Muted.copy(alpha = .25f))
                                                 Text("SUA NOTA", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                                 Text(if (personalRatingInput == 0) "Ainda não avaliado" else "$personalRatingInput/10", color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                                                Slider(value = personalRatingInput.toFloat(), onValueChange = { personalRatingInput = it.toInt().coerceIn(0, 10) }, valueRange = 0f..10f, steps = 9, onValueChangeFinished = {
-                                                    lifecycleScope.launch { dao.update(savedTitle.copy(personalRating = personalRatingInput)) }
-                                                })
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    (1..10).forEach { rating ->
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .height(42.dp)
+                                                                .clickable {
+                                                                    personalRatingInput = rating
+                                                                    lifecycleScope.launch {
+                                                                        dao.update(savedTitle.copy(personalRating = rating))
+                                                                    }
+                                                                },
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Text(
+                                                                "★",
+                                                                color = if (rating <= personalRatingInput) Color(0xFFFFC857) else Muted.copy(alpha = .45f),
+                                                                fontSize = 23.sp
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                                 Text("Sua avaliação é privada e independente da nota TMDB.", color = Muted, fontSize = 10.sp)
                                             }
                                             if (selectedTitle.type == "tv") {
