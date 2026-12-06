@@ -139,7 +139,7 @@ private val AdaptiveContent get() = if (activeThemeLight) TextMain else Color.Wh
 private val AdaptiveCompleted get() = if (activeThemeLight) Color(0xFF176B45) else Color(0xFF65D6A0)
 private fun cineImageOverlayBrush() = androidx.compose.ui.graphics.Brush.verticalGradient(
     if (activeThemeLight) listOf(Color(0x11FFFFFF), Color(0xF5F6F7FA))
-    else listOf(Color(0x22100D17), Color(0xF5100D17))
+    else if (activeThemeLight) listOf(Color(0x11FFFFFF), Color(0xF5F6F7FA)) else listOf(Color(0x22100D17), Color(0xF5100D17))
 )
 
 
@@ -1190,7 +1190,7 @@ class MainActivity : ComponentActivity() {
                 "Inclusão (mais antiga)" -> visibleUnsorted.sortedBy { it.id }
                 else -> visibleUnsorted.sortedByDescending { it.id }
             }
-            MaterialTheme(colorScheme = if (lightTheme) lightColorScheme(primary = palette.third, onPrimary = AdaptiveContent, secondary = PurpleSecondary, onSecondary = TextMain, secondaryContainer = PurpleSecondary, onSecondaryContainer = TextMain, tertiary = Color(0xFF23865C), onTertiary = AdaptiveContent, background = palette.first, surface = palette.second, surfaceVariant = ThemeVariant, onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted) else darkColorScheme(primary = palette.third, onPrimary = Color.White, secondary = PurpleSecondary, onSecondary = AdaptiveContent, secondaryContainer = PurpleSecondary, onSecondaryContainer = AdaptiveContent, tertiary = Color(0xFF39C99A), onTertiary = Color(0xFF07140F), background = palette.first, surface = palette.second, surfaceVariant = ThemeVariant, onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted)) {
+            MaterialTheme(colorScheme = if (lightTheme) lightColorScheme(primary = palette.third, onPrimary = AdaptiveContent, secondary = PurpleSecondary, onSecondary = TextMain, secondaryContainer = PurpleSecondary, onSecondaryContainer = TextMain, tertiary = Color(0xFF23865C), onTertiary = AdaptiveContent, background = palette.first, surface = palette.second, surfaceVariant = ThemeVariant, onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted) else darkColorScheme(primary = palette.third, onPrimary = AdaptiveContent, secondary = PurpleSecondary, onSecondary = AdaptiveContent, secondaryContainer = PurpleSecondary, onSecondaryContainer = AdaptiveContent, tertiary = Color(0xFF39C99A), onTertiary = Color(0xFF07140F), background = palette.first, surface = palette.second, surfaceVariant = ThemeVariant, onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted)) {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = palette.first) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
                         if (page != "Minha lista" && page != "Detalhes" && (page != "Explorar" || exploreHeaderVisible) && (page != "Início" || homeScrollState.value == 0)) {
@@ -1311,27 +1311,27 @@ class MainActivity : ComponentActivity() {
                                                                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.cineImageOverlayBrush()))
                                                                     Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                                         Text("UNIVERSO CINEMATOGRÁFICO", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                                                                        Text(franchise.name, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, maxLines = 2)
+                                                                        Text(franchise.name, color = AdaptiveContent, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, maxLines = 2)
                                                                         Text("${franchise.parts.size} filmes • explorar universo  ›", color = AdaptiveContent.copy(alpha = .86f), fontSize = 11.sp)
                                                                     }
                                                                 }
                                                                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                                                        Text(if (releasedParts.isNotEmpty() && watchedCount == releasedParts.size) "Franquia concluída" else "$watchedCount de ${releasedParts.size} filmes assistidos", color = if (releasedParts.isNotEmpty() && watchedCount == releasedParts.size) Color(0xFF65D6A0) else Color(0xFFD0B2FF), fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                                                        Text(if (releasedParts.isNotEmpty() && watchedCount == releasedParts.size) "Franquia concluída" else "$watchedCount de ${releasedParts.size} filmes assistidos", color = if (releasedParts.isNotEmpty() && watchedCount == releasedParts.size) AdaptiveCompleted else Purple, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1f))
                                                                         Text("$progress%", color = TextMain, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                                                                     }
                                                                     LinearProgressIndicator(
                                                                         progress = { progress / 100f },
                                                                         modifier = Modifier.fillMaxWidth().height(5.dp),
                                                                         color = if (releasedParts.isNotEmpty() && watchedCount == releasedParts.size) Color(0xFF45B982) else Purple,
-                                                                        trackColor = Color(0xFF292039)
+                                                                        trackColor = ThemeVariant
                                                                     )
                                                                     LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                                                         items(franchise.parts.take(8), key = { it.id }) { part ->
                                                                             val saved = all.firstOrNull { it.tmdbId == part.id && it.mediaType == "movie" }
                                                                             Box(Modifier.width(52.dp).height(76.dp)) {
                                                                                 AsyncImage(model = part.posterPath?.let { "https://image.tmdb.org/t/p/w185$it" }, contentDescription = part.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                                                                if (saved?.status == "WATCHED") Text("✓", color = Color.White, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopEnd).background(Color(0xDD08070D), RoundedCornerShape(50)).padding(horizontal = 5.dp, vertical = 1.dp))
+                                                                                if (saved?.status == "WATCHED") Text("✓", color = AdaptiveContent, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopEnd).background(if (activeThemeLight) Color(0xFFF0EAF6) else Color(0xDD08070D), RoundedCornerShape(50)).padding(horizontal = 5.dp, vertical = 1.dp))
                                                                             }
                                                                         }
                                                                     }
@@ -1361,8 +1361,8 @@ class MainActivity : ComponentActivity() {
                                                                 enabled = !exploreFranchisesLoading,
                                                                 colors = ButtonDefaults.buttonColors(containerColor = Purple)
                                                             ) {
-                                                                if (exploreFranchisesLoading) CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                                                                else Text("Carregar mais franquias", color = Color.White, fontWeight = FontWeight.Bold)
+                                                                if (exploreFranchisesLoading) CircularProgressIndicator(modifier = Modifier.size(18.dp), color = AdaptiveContent, strokeWidth = 2.dp)
+                                                                else Text("Carregar mais franquias", color = AdaptiveContent, fontWeight = FontWeight.Bold)
                                                             }
                                                         } else {
                                                             Text("Você chegou ao fim das páginas disponíveis no TMDB.", color = Muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(12.dp))
@@ -1485,9 +1485,9 @@ class MainActivity : ComponentActivity() {
                                                     )
                                                     Box(Modifier.fillMaxWidth().height(205.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE100D17)))))
                                                     Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                        Text("EXPERIÊNCIA CINEMATOGRÁFICA", color = Color(0xFFD0B2FF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                                                        Text(selectedTitle.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
-                                                        Text("${if (selectedTitle.type == "tv") "SÉRIE" else "FILME"}  •  ${selectedTitle.year}", color = Color.White.copy(alpha = .88f), fontSize = 11.sp)
+                                                        Text("EXPERIÊNCIA CINEMATOGRÁFICA", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                                                        Text(selectedTitle.title, color = AdaptiveContent, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
+                                                        Text("${if (selectedTitle.type == "tv") "SÉRIE" else "FILME"}  •  ${selectedTitle.year}", color = AdaptiveContent.copy(alpha = .88f), fontSize = 11.sp)
                                                          TmdbRatingLine(selectedTitle.tmdbVoteAverage)
                                                     }
                                                 }
@@ -1592,7 +1592,7 @@ class MainActivity : ComponentActivity() {
                                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                             Text(
                                                                 if (completed) "Franquia concluída" else "${progress}% concluída",
-                                                                color = if (completed) Color(0xFF65D6A0) else Color(0xFFD0B2FF),
+                                                                color = if (completed) AdaptiveCompleted else Purple,
                                                                 fontSize = 12.sp,
                                                                 fontWeight = FontWeight.Bold
                                                             )
@@ -1624,7 +1624,7 @@ class MainActivity : ComponentActivity() {
                                                                         if (saved?.status == "WATCHED") {
                                                                             Text(
                                                                                 "✓",
-                                                                                color = Color(0xFF65D6A0),
+                                                                                color = AdaptiveCompleted,
                                                                                 fontSize = 15.sp,
                                                                                 fontWeight = FontWeight.ExtraBold,
                                                                                 modifier = Modifier.align(Alignment.TopEnd)
@@ -1673,7 +1673,7 @@ class MainActivity : ComponentActivity() {
                                                 },
                                                 modifier = Modifier.fillMaxWidth(),
                                                 enabled = !sharingRecommendation,
-                                                colors = ButtonDefaults.buttonColors(containerColor = PurpleSecondary, contentColor = Color.White)
+                                                colors = ButtonDefaults.buttonColors(containerColor = PurpleSecondary, contentColor = AdaptiveContent)
                                             ) {
                                                 if (sharingRecommendation) {
                                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -1710,14 +1710,14 @@ class MainActivity : ComponentActivity() {
                                                         )
                                                         Text(
                                                             "▶",
-                                                            color = Color.White,
+                                                            color = AdaptiveContent,
                                                             fontSize = 34.sp,
                                                             fontWeight = FontWeight.ExtraBold,
                                                             modifier = Modifier.background(Color(0xCCB00020), RoundedCornerShape(50)).padding(horizontal = 22.dp, vertical = 10.dp)
                                                         )
                                                         Text(
                                                             "ASSISTIR NO YOUTUBE",
-                                                            color = Color.White,
+                                                            color = AdaptiveContent,
                                                             fontSize = 10.sp,
                                                             fontWeight = FontWeight.Bold,
                                                             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -1770,7 +1770,7 @@ class MainActivity : ComponentActivity() {
                                                         modifier = Modifier.fillMaxWidth(),
                                                         colors = ButtonDefaults.buttonColors(
                                                             containerColor = Purple,
-                                                            contentColor = Color.White
+                                                            contentColor = AdaptiveContent
                                                         )
                                                     ) {
                                                         Text(if (savedTitle.status == newStatus) "$label • ATUAL" else label, fontWeight = FontWeight.Bold)
@@ -1785,7 +1785,7 @@ class MainActivity : ComponentActivity() {
                                                     },
                                                     modifier = Modifier.fillMaxWidth(),
                                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2040), contentColor = Purple)
-                                                ) { Text("REMOVER DA MINHA LISTA", color = Color.White, fontWeight = FontWeight.Bold) }
+                                                ) { Text("REMOVER DA MINHA LISTA", color = AdaptiveContent, fontWeight = FontWeight.Bold) }
                                             } else {
                                                 Text("ADICIONAR À MINHA LISTA", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                                 (if (selectedTitle.type == "tv") listOf("WATCHLIST" to "Quero assistir", "WATCHING" to "Tô assistindo", "WATCHED" to "Já assisti") else listOf("WATCHLIST" to "Quero assistir", "WATCHED" to "Já assisti")).forEach { (status, label) ->
@@ -1867,21 +1867,21 @@ class MainActivity : ComponentActivity() {
                                                         val episodeList = season.optJSONArray("episodeList") ?: JSONArray()
                                                         val watchedInSeason = (0 until episodeList.length()).count { episodeList.optJSONObject(it)?.optBoolean("watched", false) == true }
                                                         val seasonLabel = when (seasonStatus) { "WATCHED" -> "JÁ ASSISTIDA"; "WATCHING" -> "EM ANDAMENTO"; else -> "QUERO ASSISTIR" }
-                                                        val seasonAccent = Color.White
+                                                        val seasonAccent = AdaptiveContent
                                                         val seasonBackground = when (seasonStatus) { "WATCHING" -> PurpleSecondary; "WATCHED" -> Color(0xFF24143A); else -> Panel }
                                                         Column(Modifier.fillMaxWidth().background(seasonBackground, RoundedCornerShape(12.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                                 Column(Modifier.weight(1f).clickable { seasonExpanded = !seasonExpanded }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                                     Text(season.optString("name"), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                                                    Text("${watchedInSeason}/${episodeList.length()} episódios • ${season.optString("airDate")}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                                    Text("${watchedInSeason}/${episodeList.length()} episódios • ${season.optString("airDate")}", color = AdaptiveContent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                                                     Text(seasonLabel, color = seasonAccent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp)
                                                                 }
-                                                                Button(onClick = { seasonExpanded = !seasonExpanded }) { Text(if (seasonExpanded) "Recolher" else "Episódios", color = Color.White, fontWeight = FontWeight.Bold) }
+                                                                Button(onClick = { seasonExpanded = !seasonExpanded }) { Text(if (seasonExpanded) "Recolher" else "Episódios", color = AdaptiveContent, fontWeight = FontWeight.Bold) }
                                                                 Box {
-                                                                    Button(onClick = { seasonMenu = true }) { Text("Status", color = Color.White, fontWeight = FontWeight.Bold) }
+                                                                    Button(onClick = { seasonMenu = true }) { Text("Status", color = AdaptiveContent, fontWeight = FontWeight.Bold) }
                                                                     DropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false }) {
                                                                         listOf("WATCHLIST" to "Quero assistir", "WATCHING" to "Tô assistindo", "WATCHED" to "Já assisti").forEach { (newStatus, label) ->
-                                                                            DropdownMenuItem(text = { Text(label, color = Color.White, fontWeight = FontWeight.Bold) }, onClick = {
+                                                                            DropdownMenuItem(text = { Text(label, color = AdaptiveContent, fontWeight = FontWeight.Bold) }, onClick = {
                                                                                 if (newStatus == "WATCHED") {
                                                                                     for (j in 0 until episodeList.length()) episodeList.optJSONObject(j)?.put("watched", true)
                                                                                 }
@@ -1904,7 +1904,7 @@ class MainActivity : ComponentActivity() {
                                                                 }
                                                             }
                                                             if (seasonExpanded) {
-                                                                if (episodeList.length() == 0) Text("Lista de episódios indisponível.", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                                if (episodeList.length() == 0) Text("Lista de episódios indisponível.", color = AdaptiveContent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                                                 for (j in 0 until episodeList.length()) {
                                                                     val episode = episodeList.optJSONObject(j) ?: continue
                                                                     val watched = episode.optBoolean("watched", false)
@@ -1926,8 +1926,8 @@ class MainActivity : ComponentActivity() {
                                                                             }
                                                                         })
                                                                         Column(Modifier.weight(1f)) {
-                                                                            Text("E${episode.optInt("number")} • ${episode.optString("name")}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                                                            if (episode.optString("airDate").isNotBlank()) Text(episode.optString("airDate"), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                                            Text("E${episode.optInt("number")} • ${episode.optString("name")}", color = AdaptiveContent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                                            if (episode.optString("airDate").isNotBlank()) Text(episode.optString("airDate"), color = AdaptiveContent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                                                         }
                                                                     }
                                                                 }
@@ -2276,7 +2276,7 @@ class MainActivity : ComponentActivity() {
                                                                     if (completed) {
                                                                         Text(
                                                                             "CONCLUÍDO",
-                                                                            color = Color.White,
+                                                                            color = AdaptiveContent,
                                                                             fontSize = 7.sp,
                                                                             fontWeight = FontWeight.ExtraBold,
                                                                             modifier = Modifier.padding(4.dp)
@@ -2355,9 +2355,9 @@ class MainActivity : ComponentActivity() {
                                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                                             ) {
                                                 if (statusOption == "Quero assistir") {
-                                                    Icon(Icons.Filled.Bookmark, contentDescription = statusOption, tint = Color.White.copy(alpha = if (selected) 1f else 0.78f), modifier = Modifier.size(15.dp))
+                                                    Icon(Icons.Filled.Bookmark, contentDescription = statusOption, tint = AdaptiveContent.copy(alpha = if (selected) 1f else 0.78f), modifier = Modifier.size(15.dp))
                                                 } else {
-                                                    Text(symbol, color = Color.White.copy(alpha = if (selected) 1f else 0.78f), fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 15.sp)
+                                                    Text(symbol, color = AdaptiveContent.copy(alpha = if (selected) 1f else 0.78f), fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 15.sp)
                                                 }
                                                 Text(
                                                     when (statusOption) {
@@ -2365,15 +2365,15 @@ class MainActivity : ComponentActivity() {
                                                         "Tô assistindo" -> "Assistindo"
                                                         else -> "Assistidos"
                                                     },
-                                                    color = if (selected) Color.White else Muted,
+                                                    color = if (selected) AdaptiveContent else Muted,
                                                     fontSize = 8.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     maxLines = 1
                                                 )
-                                                Text(count.toString(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, lineHeight = 17.sp)
+                                                Text(count.toString(), color = AdaptiveContent, fontSize = 16.sp, fontWeight = FontWeight.Bold, lineHeight = 17.sp)
                                                 Text(
                                                     "${statusMovieCounts[statusOption] ?: 0} filmes · ${statusSeriesCounts[statusOption] ?: 0} séries",
-                                                    color = Color.White.copy(alpha = if (selected) 0.88f else 0.62f),
+                                                    color = AdaptiveContent.copy(alpha = if (selected) 0.88f else 0.62f),
                                                     fontSize = 7.sp,
                                                     lineHeight = 9.sp,
                                                     maxLines = 1,
@@ -2392,7 +2392,7 @@ class MainActivity : ComponentActivity() {
                                         ) {
                                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 Icon(Icons.Filled.FilterList, contentDescription = "Abrir filtros", tint = Color(0xFFE2C7F8), modifier = Modifier.size(21.dp))
-                                                Text("Filtros", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                                                Text("Filtros", color = AdaptiveContent, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                                                 if (hasActiveFilters) {
                                                     Box(Modifier.size(6.dp).background(Color(0xFFD5A5FF), RoundedCornerShape(50)))
                                                 }
@@ -2667,12 +2667,12 @@ class MainActivity : ComponentActivity() {
                                     Button(
                                         onClick = { movieAlertsEnabled = true; prefs.edit().putBoolean("movie_release_alerts_enabled", true).apply(); notificationFeedback = "Alertas de estreias de filmes ativados neste aparelho." },
                                         modifier = Modifier.weight(1f),
-                                        colors = ButtonDefaults.buttonColors(containerColor = if (movieAlertsEnabled) Color(0xFF238653) else palette.second, contentColor = Color.White)
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (movieAlertsEnabled) Color(0xFF238653) else palette.second, contentColor = AdaptiveContent)
                                     ) { Text("Ativar") }
                                     Button(
                                         onClick = { movieAlertsEnabled = false; prefs.edit().putBoolean("movie_release_alerts_enabled", false).apply(); notificationFeedback = "Alertas de estreias de filmes desativados." },
                                         modifier = Modifier.weight(1f),
-                                        colors = ButtonDefaults.buttonColors(containerColor = if (!movieAlertsEnabled) Color(0xFFB43B4B) else palette.second, contentColor = Color.White)
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (!movieAlertsEnabled) Color(0xFFB43B4B) else palette.second, contentColor = AdaptiveContent)
                                     ) { Text("Desativar") }
                                 }
                                 Text("NOVOS EPISÓDIOS", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -2680,12 +2680,12 @@ class MainActivity : ComponentActivity() {
                                     Button(
                                         onClick = { episodeAlertsEnabled = true; prefs.edit().putBoolean("episode_alerts_enabled", true).apply(); notificationFeedback = "Alertas de novos episódios ativados para as séries em Tô assistindo." },
                                         modifier = Modifier.weight(1f),
-                                        colors = ButtonDefaults.buttonColors(containerColor = if (episodeAlertsEnabled) Color(0xFF238653) else palette.second, contentColor = Color.White)
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (episodeAlertsEnabled) Color(0xFF238653) else palette.second, contentColor = AdaptiveContent)
                                     ) { Text("Ativar") }
                                     Button(
                                         onClick = { episodeAlertsEnabled = false; prefs.edit().putBoolean("episode_alerts_enabled", false).apply(); notificationFeedback = "Alertas de novos episódios desativados." },
                                         modifier = Modifier.weight(1f),
-                                        colors = ButtonDefaults.buttonColors(containerColor = if (!episodeAlertsEnabled) Color(0xFFB43B4B) else palette.second, contentColor = Color.White)
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (!episodeAlertsEnabled) Color(0xFFB43B4B) else palette.second, contentColor = AdaptiveContent)
                                     ) { Text("Desativar") }
                                 }
                                 Button(
@@ -2746,7 +2746,7 @@ class MainActivity : ComponentActivity() {
                                             modifier = Modifier.weight(1f),
                                             colors = ButtonDefaults.outlinedButtonColors(
                                                 containerColor = if (selected) palette.third else Color.Transparent,
-                                                contentColor = if (selected) Color.White else TextMain
+                                                contentColor = if (selected) AdaptiveContent else TextMain
                                             ),
                                             border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) palette.third else Muted.copy(alpha = .45f))
                                         ) { Text(mode) }
@@ -2820,7 +2820,7 @@ class MainActivity : ComponentActivity() {
                                             Text("Deixe a escolha por nossa conta", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                                             Text("Sua lista ou uma descoberta aleatória no catálogo.", color = Muted, fontSize = 11.sp)
                                             Spacer(Modifier.height(7.dp))
-                                            Text("GIRAR AGORA  →", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                                            Text("GIRAR AGORA  →", color = AdaptiveContent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                                         }
                                     }
                                     Text("SUA PRÓXIMA SESSÃO", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
@@ -2856,13 +2856,13 @@ class MainActivity : ComponentActivity() {
                                                         color = Purple, fontSize = 9.sp,
                                                         fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp
                                                     )
-                                                    Text(heroTitle.title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
+                                                    Text(heroTitle.title, color = AdaptiveContent, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
                                                      TmdbRatingLine(heroTitle.tmdbVoteAverage)
                                                     Text(
                                                         "${if (heroTitle.type == "tv") "Série" else "Filme"} • ${heroTitle.year.ifBlank { "Ano indisponível" }}",
-                                                        color = Color.White.copy(alpha = .88f), fontSize = 11.sp
+                                                        color = AdaptiveContent.copy(alpha = .88f), fontSize = 11.sp
                                                     )
-                                                    Text("VER DETALHES  →", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                                    Text("VER DETALHES  →", color = AdaptiveContent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                                                 }
                                             }
                                         }
@@ -3115,7 +3115,7 @@ class MainActivity : ComponentActivity() {
                                                                 .background(Color(0xFF14263A), RoundedCornerShape(6.dp)),
                                                             contentScale = ContentScale.Crop
                                                         )
-                                                        Text(poster.title, color = Color.White, fontSize = 7.sp,
+                                                        Text(poster.title, color = AdaptiveContent, fontSize = 7.sp,
                                                             maxLines = 1, fontWeight = FontWeight.Bold)
                                                     }
                                                 }
@@ -3324,7 +3324,7 @@ private fun CineFilterChip(
             containerColor = ThemeVariant,
             labelColor = TextMain,
             selectedContainerColor = Purple,
-            selectedLabelColor = Color.White,
+            selectedLabelColor = AdaptiveContent,
             disabledContainerColor = Panel,
             disabledLabelColor = Muted.copy(alpha = 0.55f)
         ),
@@ -3472,11 +3472,11 @@ private fun MediaCard(media: MediaItem, favorite: Boolean, onFavorite: () -> Uni
         }
         if (showStatusActions) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(onClick = { onStatus("WATCHLIST") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp), colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = Color.White)) { Text("Quero assistir", fontSize = 10.sp) }
+                Button(onClick = { onStatus("WATCHLIST") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp), colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = AdaptiveContent)) { Text("Quero assistir", fontSize = 10.sp) }
                 if (media.mediaType == "tv") {
-                    Button(onClick = { onStatus("WATCHING") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp), colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = Color.White)) { Text("Tô assistindo", fontSize = 10.sp) }
+                    Button(onClick = { onStatus("WATCHING") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp), colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = AdaptiveContent)) { Text("Tô assistindo", fontSize = 10.sp) }
                 }
-                Button(onClick = { onStatus("WATCHED") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp), colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = Color.White)) { Text("Já assisti", fontSize = 10.sp) }
+                Button(onClick = { onStatus("WATCHED") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp), colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = AdaptiveContent)) { Text("Já assisti", fontSize = 10.sp) }
             }
         }
     }
