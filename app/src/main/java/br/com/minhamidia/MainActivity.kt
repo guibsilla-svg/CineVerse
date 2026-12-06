@@ -3147,15 +3147,20 @@ private fun exploreGenres(type: String): List<Pair<String, Int?>> = if (type == 
 private fun TmdbRatingBadge(value: Double, modifier: Modifier = Modifier) {
     if (value > 0.0) {
         Box(
-            modifier.padding(6.dp)
-                .background(Color(0xD908070D), RoundedCornerShape(50))
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+            modifier.padding(4.dp).size(42.dp),
+            contentAlignment = Alignment.Center
         ) {
+            Icon(
+                imageVector = androidx.compose.material.icons.Icons.Filled.Star,
+                contentDescription = "Nota TMDB",
+                tint = Color(0xFFFFC928),
+                modifier = Modifier.fillMaxSize()
+            )
             Text(
-                "%.0f%%".format(java.util.Locale.US, (value * 10.0).coerceIn(0.0, 100.0)),
-                color = Color.White,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.ExtraBold,
+                "%.1f".format(java.util.Locale.US, value.coerceIn(0.0, 10.0)),
+                color = Color(0xFF241A00),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Black,
                 maxLines = 1
             )
         }
