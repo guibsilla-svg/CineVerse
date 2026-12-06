@@ -836,7 +836,7 @@ class MainActivity : ComponentActivity() {
             }
 
             LaunchedEffect(page, apiKey, tasteProfileKey, favorites, intelligenceRefreshToken) {
-                if (page == "Intelligence") {
+                if (page == "Início" || page == "Intelligence") {
                     if (apiKey.isBlank()) {
                         intelligenceLoading = false
                         intelligenceCandidates = emptyList()
@@ -2544,133 +2544,159 @@ class MainActivity : ComponentActivity() {
                                 }, modifier = Modifier.fillMaxWidth()) { Text("Verificar estreias e episódios agora") }
                                 }
                             }
+
                             else -> {
-                                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                                val featured = all.firstOrNull { it.title == featuredTitle }
-                                if (featured != null) {
-                                    Text("ESCOLHIDO PARA VOCÊ", color = palette.third, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                                Column(
+                                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    val featured = all.firstOrNull { it.title == featuredTitle }
+                                    val selectedFeature = featured?.let {
+                                        TmdbResult(it.tmdbId ?: 0, it.title, it.mediaType, it.year, it.posterPath, it.overview, it.releaseDate, it.tmdbVoteAverage)
+                                    }
+                                    val heroTitle = selectedFeature ?: visibleIntelligenceItems.firstOrNull()?.item
+                                        ?: recommendedMovies.firstOrNull() ?: recommendedShows.firstOrNull()
+
+                                    fun openHomeTitle(item: TmdbResult) {
+                                        detailItem = item
+                                        detailReturnPage = "Início"
+                                        navigateTo("Detalhes")
+                                        if (item.type == "tv" && apiKey.isNotBlank()) lifecycleScope.launch {
+                                            detailLoading = true
+                                            val imported = runCatchingCancellable { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
+                                            val savedProgress = dao.findByTmdbId(item.id, "tv")?.seasonProgress.orEmpty()
+                                            detailSeasons = mergeSavedSeasonProgress(imported, savedProgress)
+                                            detailLoading = false
+                                        }
+                                    }
+
+                                    Text("SUA PRÓXIMA SESSÃO", color = Color(0xFFD7B5FF), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
+                                    if (heroTitle != null) {
+                                        Card(
+                                            onClick = { openHomeTitle(heroTitle) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = RoundedCornerShape(20.dp),
+                                            colors = CardDefaults.cardColors(containerColor = Panel)
+                                        ) {
+                                            Box(Modifier.fillMaxWidth().height(218.dp)) {
+                                                if (!heroTitle.posterPath.isNullOrBlank()) {
+                                                    AsyncImage(
+                                                        model = "https://image.tmdb.org/t/p/w780${heroTitle.posterPath}",
+                                                        contentDescription = heroTitle.title,
+                                                        modifier = Modifier.fillMaxSize(),
+                                                        contentScale = ContentScale.Crop
+                                                    )
+                                                } else {
+                                                    Box(Modifier.fillMaxSize().background(Panel))
+                                                }
+                                                Box(
+                                                    Modifier.fillMaxSize().background(
+                                                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                                                            listOf(Color(0x22100D17), Color(0xF5100D17))
+                                                        )
+                                                    )
+                                                )
+                                                Column(
+                                                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                                ) {
+                                                    Text(
+                                                        if (selectedFeature != null) "DESTAQUE DA SUA COLEÇÃO" else "UMA ESCOLHA DO INTELLIGENCE",
+                                                        color = Color(0xFFD7B5FF), fontSize = 9.sp,
+                                                        fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp
+                                                    )
+                                                    Text(heroTitle.title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
+                                                    Text(
+                                                        "${if (heroTitle.type == "tv") "Série" else "Filme"} • ${heroTitle.year.ifBlank { "Ano indisponível" }} • ${tmdbRatingLabel(heroTitle.tmdbVoteAverage)}",
+                                                        color = Color.White.copy(alpha = .88f), fontSize = 11.sp
+                                                    )
+                                                    Text("VER DETALHES  →", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                                }
+                                            }
+                                        }
+                                    } else if (intelligenceLoading) {
+                                        Box(Modifier.fillMaxWidth().height(150.dp), contentAlignment = Alignment.Center) {
+                                            CircularProgressIndicator(color = Purple)
+                                        }
+                                    } else {
+                                        Text("Suas próximas indicações aparecerão aqui conforme o CineVerso conhecer seus gostos.", color = Muted, fontSize = 12.sp)
+                                    }
+
+                                    val personalizedPicks = visibleIntelligenceItems
+                                        .filter { it.personalized && it.item.id != heroTitle?.id }
+                                        .take(10)
+                                    Text("COMBINA COM VOCÊ", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                                    Text("Indicações que consideram sua coleção, seus favoritos e suas avaliações.", color = Muted, fontSize = 11.sp)
+                                    if (personalizedPicks.isNotEmpty()) {
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            items(personalizedPicks, key = { "home-personal-${it.item.type}-${it.item.id}" }) { recommendation ->
+                                                RecommendationCard(recommendation.item) { openHomeTitle(recommendation.item) }
+                                            }
+                                        }
+                                    } else if (intelligenceLoading) {
+                                        Text("Analisando seu perfil cinematográfico…", color = Muted, fontSize = 12.sp)
+                                    } else {
+                                        Text(
+                                            if (all.isEmpty()) "Adicione alguns filmes e séries à sua lista para começar a receber indicações personalizadas."
+                                            else "Continue avaliando e marcando títulos como assistidos para aprimorar suas recomendações.",
+                                            color = Muted, fontSize = 12.sp
+                                        )
+                                    }
+
+                                    val unexpectedPicks = visibleIntelligenceItems
+                                        .filter { !it.personalized && it.item.id != heroTitle?.id }
+                                        .take(10)
+                                    Text("SAIA DO ROTEIRO", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                                    Text("Descobertas fora do seu padrão habitual, para ampliar seus horizontes.", color = Muted, fontSize = 11.sp)
+                                    if (unexpectedPicks.isNotEmpty()) {
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            items(unexpectedPicks, key = { "home-unexpected-${it.item.type}-${it.item.id}" }) { recommendation ->
+                                                RecommendationCard(recommendation.item) { openHomeTitle(recommendation.item) }
+                                            }
+                                        }
+                                    } else {
+                                        val fallbackDiscoveries = (recommendedMovies + recommendedShows)
+                                            .filter { it.id != heroTitle?.id }
+                                            .distinctBy { "${it.type}:${it.id}" }
+                                            .take(8)
+                                        if (fallbackDiscoveries.isNotEmpty()) {
+                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                items(fallbackDiscoveries, key = { "home-discovery-${it.type}-${it.id}" }) { item ->
+                                                    RecommendationCard(item) { openHomeTitle(item) }
+                                                }
+                                            }
+                                        } else if (intelligenceLoading) {
+                                            Text("Buscando novas possibilidades…", color = Muted, fontSize = 12.sp)
+                                        } else {
+                                            Text("Novas descobertas aparecerão aqui.", color = Muted, fontSize = 12.sp)
+                                        }
+                                    }
+
                                     Row(
-                                        Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(18.dp))
-                                            .clickable {
-                                                detailItem = TmdbResult(featured.tmdbId ?: 0, featured.title, featured.mediaType, featured.year, featured.posterPath, featured.overview, featured.releaseDate, featured.tmdbVoteAverage)
-                                                detailReturnPage = "Início"
-                                                detailSeasons = featured.seasonProgress.ifBlank { "[]" }
-                                                navigateTo("Detalhes")
-                                            }.padding(12.dp),
+                                        Modifier.fillMaxWidth()
+                                            .background(
+                                                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF38205D), Color(0xFF171321))),
+                                                RoundedCornerShape(20.dp)
+                                            )
+                                            .clickable { rouletteSuggestion = null; showRouletteDialog = true }
+                                            .padding(16.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        if (!featured.posterPath.isNullOrBlank()) {
-                                            AsyncImage(model = "https://image.tmdb.org/t/p/w342${featured.posterPath}", contentDescription = featured.title, modifier = Modifier.width(82.dp).height(120.dp), contentScale = ContentScale.Crop)
+                                        Box(
+                                            Modifier.size(76.dp).background(Color(0xFF241638), RoundedCornerShape(18.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("🎡", fontSize = 42.sp)
                                         }
-                                        Spacer(Modifier.width(12.dp))
+                                        Spacer(Modifier.width(14.dp))
                                         Column(Modifier.weight(1f)) {
-                                            Text(featured.title, color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                            Text("${if (featured.mediaType == "tv") "Série" else "Filme"} • ${featured.year}", color = Muted, fontSize = 12.sp)
-                                             Text(tmdbRatingLabel(featured.tmdbVoteAverage), color = Color(0xFFFFD166), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                            Text("Título selecionado nas configurações", color = palette.third, fontSize = 11.sp)
+                                            Text("ROLETA CINEVERSO", color = Color(0xFFD7B5FF), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                                            Text("Deixe a escolha por nossa conta", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                                            Text("Sua lista ou uma descoberta aleatória no catálogo.", color = Muted, fontSize = 11.sp)
+                                            Spacer(Modifier.height(7.dp))
+                                            Text("GIRAR AGORA  →", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                                         }
                                     }
-                                    Spacer(Modifier.height(14.dp))
-                                }
-                                
-                                Row(
-                                    Modifier.fillMaxWidth()
-                                        .background(
-                                            androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF302047), Color(0xFF171321))),
-                                            RoundedCornerShape(18.dp)
-                                        )
-                                        .clickable { navigateTo("Intelligence") }
-                                        .padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("CINEVERSO INTELLIGENCE", color = Color(0xFFD7B5FF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                                        Text("Descubra o que combina com você", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                        Text(
-                                            if (intelligenceProfile.hasEnoughSignal)
-                                                "${intelligenceProfile.watchedTitles} assistidos • ${intelligenceProfile.ratedTitles} avaliados • recomendações personalizadas"
-                                            else
-                                                "Seu perfil aprende com sua coleção, avaliações e favoritos",
-                                            color = Muted, fontSize = 10.sp, maxLines = 2
-                                        )
-                                        Text("EXPLORAR RECOMENDAÇÕES  →", color = Color(0xFFD7B5FF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                                    }
-                                    Text("✧", color = Color(0xFFD7B5FF), fontSize = 38.sp, fontWeight = FontWeight.Light)
-                                }
-                                Spacer(Modifier.height(14.dp))
-                                Spacer(Modifier.height(14.dp))
-                                Row(
-                                    Modifier.fillMaxWidth()
-                                        .background(
-                                            androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF38205D), Color(0xFF171321))),
-                                            RoundedCornerShape(20.dp)
-                                        )
-                                        .clickable { rouletteSuggestion = null; showRouletteDialog = true }
-                                        .padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        Modifier.size(76.dp).background(Color(0xFF241638), RoundedCornerShape(18.dp)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("🎡", fontSize = 42.sp)
-                                    }
-                                    Spacer(Modifier.width(14.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text("ROLETA CINEVERSO", color = Color(0xFFD7B5FF), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                                        Text("Não sabe o que assistir?", color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                                        Text("Gire e descubra seu próximo filme ou série.", color = Muted, fontSize = 11.sp)
-                                        Spacer(Modifier.height(8.dp))
-                                        Text("GIRAR AGORA  →", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-                                    }
-                                }
-                                Spacer(Modifier.height(12.dp))
-                                Spacer(Modifier.height(14.dp))
-                                Text("EM ALTA • FILMES", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(8.dp))
-                                if (recommendedMovies.isNotEmpty()) {
-                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        items(recommendedMovies, key = { "movie-" + it.id }) { item ->
-                                            RecommendationCard(item) {
-                                                detailItem = item
-                                                navigateTo("Detalhes")
-                                                if (item.type == "tv" && apiKey.isNotBlank()) lifecycleScope.launch {
-                                                    detailLoading = true
-                                                    val imported = runCatchingCancellable { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
-                                                    val savedProgress = dao.findByTmdbId(item.id, "tv")?.seasonProgress.orEmpty()
-                                                    detailSeasons = mergeSavedSeasonProgress(imported, savedProgress)
-                                                    detailLoading = false
-                                                }
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    Text(if (apiKey.isBlank()) "Configure o TMDB em Mais > Config. para carregar recomendações." else if (recommendationsLoading) "Carregando..." else recommendationsError.ifBlank { "Sem recomendações disponíveis no momento." }, color = Muted, fontSize = 12.sp)
-                                }
-                                Spacer(Modifier.height(14.dp))
-                                Text("EM ALTA • SÉRIES", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(8.dp))
-                                if (recommendedShows.isNotEmpty()) {
-                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        items(recommendedShows, key = { "tv-" + it.id }) { item ->
-                                            RecommendationCard(item) {
-                                                detailItem = item
-                                                navigateTo("Detalhes")
-                                                if (item.type == "tv" && apiKey.isNotBlank()) lifecycleScope.launch {
-                                                    detailLoading = true
-                                                    val imported = runCatchingCancellable { TmdbClient.seriesSeasons(item.id, apiKey) }.getOrDefault("[]")
-                                                    val savedProgress = dao.findByTmdbId(item.id, "tv")?.seasonProgress.orEmpty()
-                                                    detailSeasons = mergeSavedSeasonProgress(imported, savedProgress)
-                                                    detailLoading = false
-                                                }
-                                            }
-                                        }
-                                    }
-                                } else if (apiKey.isNotBlank() && !recommendationsLoading) {
-                                    Text(recommendationsError.ifBlank { "Recomendações de séries indisponíveis no momento." }, color = Muted, fontSize = 12.sp)
-                                }
-                                Spacer(Modifier.height(14.dp))
-
                                 }
                             }
                         }
@@ -2680,7 +2706,7 @@ class MainActivity : ComponentActivity() {
                             tonalElevation = 0.dp
                         ) {
                             var moreMenu by remember { mutableStateOf(false) }
-                            listOf("Início", "Explorar", "Intelligence", "Minha lista").forEach { destination ->
+                            listOf("Início", "Minha lista", "Explorar").forEach { destination ->
                                 NavigationBarItem(
                                     selected = page == destination,
                                     onClick = { navigateTo(destination) },
@@ -2688,9 +2714,8 @@ class MainActivity : ComponentActivity() {
                                         Text(
                                             when (destination) {
                                                 "Início" -> "⌂"
-                                                "Explorar" -> "✦"
-                                                "Intelligence" -> "✧"
-                                                else -> "▣"
+                                                "Minha lista" -> "▣"
+                                                else -> "✦"
                                             },
                                             fontSize = 20.sp,
                                             color = if (page == destination) Purple else Muted
