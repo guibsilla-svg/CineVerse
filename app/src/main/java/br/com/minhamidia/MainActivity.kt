@@ -1784,7 +1784,7 @@ class MainActivity : ComponentActivity() {
                                                         }
                                                     },
                                                     modifier = Modifier.fillMaxWidth(),
-                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2040), contentColor = Purple)
+                                                    colors = ButtonDefaults.buttonColors(containerColor = ThemeVariant, contentColor = Purple)
                                                 ) { Text("REMOVER DA MINHA LISTA", color = AdaptiveContent, fontWeight = FontWeight.Bold) }
                                             } else {
                                                 Text("ADICIONAR À MINHA LISTA", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -2385,16 +2385,16 @@ class MainActivity : ComponentActivity() {
                                             Modifier.weight(1f)
                                                 .height(94.dp)
                                                 .clip(RoundedCornerShape(10.dp))
-                                                .background(if (hasActiveFilters) PurpleSecondary else Color(0xFF30233D))
+                                                .background(if (hasActiveFilters) PurpleSecondary else ThemeVariant)
                                                 .clickable { filterMenu = true }
                                                 .padding(horizontal = 3.dp, vertical = 7.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                                Icon(Icons.Filled.FilterList, contentDescription = "Abrir filtros", tint = Color(0xFFE2C7F8), modifier = Modifier.size(21.dp))
+                                                Icon(Icons.Filled.FilterList, contentDescription = "Abrir filtros", tint = Purple, modifier = Modifier.size(21.dp))
                                                 Text("Filtros", color = AdaptiveContent, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                                                 if (hasActiveFilters) {
-                                                    Box(Modifier.size(6.dp).background(Color(0xFFD5A5FF), RoundedCornerShape(50)))
+                                                    Box(Modifier.size(6.dp).background(Purple, RoundedCornerShape(50)))
                                                 }
                                             }
                                             DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
@@ -3104,7 +3104,7 @@ class MainActivity : ComponentActivity() {
                                                     val dy = (108.0 * kotlin.math.sin(angle)).toFloat()
                                                     Column(
                                                         modifier = Modifier.offset(x = dx.dp, y = dy.dp).width(76.dp)
-                                                            .background(Color(0xFF17111F), RoundedCornerShape(9.dp))
+                                                            .background(ThemeVariant, RoundedCornerShape(9.dp))
                                                             .padding(3.dp),
                                                         horizontalAlignment = Alignment.CenterHorizontally
                                                     ) {
