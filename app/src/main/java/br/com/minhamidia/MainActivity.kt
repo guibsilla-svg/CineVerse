@@ -139,7 +139,7 @@ private val AdaptiveContent get() = if (activeThemeLight) TextMain else Color.Wh
 private val AdaptiveCompleted get() = if (activeThemeLight) Color(0xFF176B45) else Color(0xFF65D6A0)
 private fun cineImageOverlayBrush() = androidx.compose.ui.graphics.Brush.verticalGradient(
     if (activeThemeLight) listOf(Color(0x11FFFFFF), Color(0xF5F6F7FA))
-    else if (activeThemeLight) listOf(Color(0x11FFFFFF), Color(0xF5F6F7FA)) else listOf(Color(0x22100D17), Color(0xF5100D17))
+    else listOf(Color(0x22100D17), Color(0xF5100D17))
 )
 
 
@@ -1308,7 +1308,7 @@ class MainActivity : ComponentActivity() {
                                                                         modifier = Modifier.fillMaxSize(),
                                                                         contentScale = ContentScale.Crop
                                                                     )
-                                                                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.cineImageOverlayBrush()))
+                                                                    Box(Modifier.fillMaxSize().background(cineImageOverlayBrush()))
                                                                     Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                                         Text("UNIVERSO CINEMATOGRÁFICO", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                                                                         Text(franchise.name, color = AdaptiveContent, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, maxLines = 2)
@@ -1483,7 +1483,7 @@ class MainActivity : ComponentActivity() {
                                                         modifier = Modifier.fillMaxWidth().height(205.dp),
                                                         contentScale = ContentScale.Crop
                                                     )
-                                                    Box(Modifier.fillMaxWidth().height(205.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE100D17)))))
+                                                    Box(Modifier.fillMaxWidth().height(205.dp).background(cineImageOverlayBrush()))
                                                     Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                         Text("EXPERIÊNCIA CINEMATOGRÁFICA", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                                                         Text(selectedTitle.title, color = AdaptiveContent, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
@@ -3112,7 +3112,7 @@ class MainActivity : ComponentActivity() {
                                                             model = poster.posterPath?.let { "https://image.tmdb.org/t/p/w185$it" },
                                                             contentDescription = poster.title,
                                                             modifier = Modifier.fillMaxWidth().height(104.dp)
-                                                                .background(Color(0xFF14263A), RoundedCornerShape(6.dp)),
+                                                                .background(ThemeVariant, RoundedCornerShape(6.dp)),
                                                             contentScale = ContentScale.Crop
                                                         )
                                                         Text(poster.title, color = AdaptiveContent, fontSize = 7.sp,
