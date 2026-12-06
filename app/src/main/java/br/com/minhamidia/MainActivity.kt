@@ -53,6 +53,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -2340,8 +2341,8 @@ class MainActivity : ComponentActivity() {
                                     state = myListGridState,
                                     modifier = Modifier.weight(1f),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                                    contentPadding = PaddingValues(bottom = 16.dp)
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    contentPadding = PaddingValues(bottom = 12.dp)
                                 ) {
                                     items(visible, key = { it.id }) { media ->
                                         Box(Modifier.fillMaxWidth()) {
@@ -3213,47 +3214,73 @@ private fun ListToggleButton(inList: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun CompactMediaCard(media: MediaItem, modifier: Modifier = Modifier, onRemove: () -> Unit, onOpen: () -> Unit) {
-    Column(modifier.clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    var actionsExpanded by remember(media.id) { mutableStateOf(false) }
+    Column(modifier.clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!media.posterPath.isNullOrBlank()) {
             AsyncImage(
                 model = "https://image.tmdb.org/t/p/w342${media.posterPath}",
                 contentDescription = media.title,
-                modifier = Modifier.fillMaxWidth().height(150.dp),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(9.dp)),
+                contentScale = ContentScale.Crop
             )
-            if (media.tmdbVoteAverage > 0.0) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(start = 2.dp)
-                ) {
-                    Text("★", color = Color(0xFFFFC928), fontSize = 19.sp, lineHeight = 20.sp)
-                    Text(
-                        "%.1f".format(java.util.Locale("pt", "BR"), media.tmdbVoteAverage.coerceIn(0.0, 10.0)),
-                        color = TextMain,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
         } else {
-            Box(Modifier.fillMaxWidth().height(150.dp).background(Panel, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(Panel, RoundedCornerShape(9.dp)),
+                contentAlignment = Alignment.Center
+            ) {
                 Text("CineVerso", color = Purple, fontSize = 11.sp)
             }
         }
-        Text(media.title, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2, minLines = 2)
-        Text(media.year.ifBlank { "Ano indisponível" }, color = Muted, fontSize = 10.sp, maxLines = 1)
-        if (media.personalRating > 0) Text("SUA NOTA • ${media.personalRating}/10", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-        Button(
-            onClick = onRemove,
-            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-            modifier = Modifier.fillMaxWidth().height(36.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth().height(18.dp).padding(start = 1.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Text("Remover da lista", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            if (media.tmdbVoteAverage > 0.0) {
+                Text("★", color = Color(0xFFFFC928), fontSize = 14.sp, lineHeight = 16.sp)
+                Text(
+                    "%.1f".format(java.util.Locale("pt", "BR"), media.tmdbVoteAverage.coerceIn(0.0, 10.0)),
+                    color = TextMain,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+        Text(
+            media.title,
+            color = TextMain,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp,
+            maxLines = 2,
+            minLines = 2,
+            lineHeight = 15.sp
+        )
+        Text(media.year.ifBlank { "Ano indisponível" }, color = Muted, fontSize = 10.sp, maxLines = 1)
+        Box(Modifier.fillMaxWidth().height(15.dp)) {
+            if (media.personalRating > 0) {
+                Text("SUA NOTA • ${media.personalRating}/10", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+            Text(
+                "⋮",
+                color = Muted,
+                fontSize = 22.sp,
+                lineHeight = 22.sp,
+                modifier = Modifier.clickable { actionsExpanded = true }.padding(horizontal = 7.dp, vertical = 0.dp)
+            )
+            DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
+                DropdownMenuItem(
+                    text = { Text("Remover da lista") },
+                    onClick = {
+                        actionsExpanded = false
+                        onRemove()
+                    }
+                )
+            }
         }
     }
 }
-
 @Composable
 private fun RecommendationCard(item: TmdbResult, onOpen: () -> Unit) {
     Column(Modifier.width(116.dp).clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(5.dp)) {
