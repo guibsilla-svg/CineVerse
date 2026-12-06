@@ -45,6 +45,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -307,6 +308,8 @@ class MainActivity : ComponentActivity() {
             val palette = cinePalette("Roxo")
             var homeOrder by remember { mutableStateOf(prefs.getString("home_order", "Padrão") ?: "Padrão") }
             var featuredTitle by remember { mutableStateOf(prefs.getString("featured_title", "") ?: "") }
+            var verifiedFeaturedKey by remember { mutableStateOf("") }
+            var myListViewMode by remember { mutableStateOf(prefs.getString("my_list_view_mode", "Grade") ?: "Grade") }
             var apiKey by remember { mutableStateOf(prefs.getString("tmdb_key", "")?.takeIf { it.isNotBlank() } ?: BuildConfig.TMDB_API_KEY) }
             var query by remember { mutableStateOf("") }
             var page by remember { mutableStateOf("Início") }
@@ -914,11 +917,13 @@ class MainActivity : ComponentActivity() {
                             // Blend trends when personalized discovery is sparse, so one restrictive TMDB filter
                             // cannot leave the Intelligence screen with only a handful of suggestions.
                             val candidates = if (pools.size < 12) {
-                                val trending = coroutineScope {
-                                    listOf(async { TmdbClient.trendingMovies(apiKey) }, async { TmdbClient.trendingShows(apiKey) })
-                                        .awaitAll().flatten()
+                                val streaming = coroutineScope {
+                                    listOf(
+                                        async { TmdbClient.availableOnStreaming("movie", apiKey) },
+                                        async { TmdbClient.availableOnStreaming("tv", apiKey) }
+                                    ).awaitAll().flatten()
                                 }
-                                (pools + trending)
+                                (pools + streaming)
                             } else pools
                             candidates.distinctBy { "${it.type}:${it.id}" }
                         }.onSuccess { intelligenceCandidates = it }
@@ -977,12 +982,10 @@ class MainActivity : ComponentActivity() {
                     } else {
                         // Keep the previous rows visible while refreshing to avoid a blank flash.
                         val movieResult = runCatchingCancellable {
-                            val trending = TmdbClient.trendingMovies(apiKey).filter { it.posterPath != null }
-                            if (trending.isNotEmpty()) trending else TmdbClient.popularMovies(apiKey).filter { it.posterPath != null }
+                            TmdbClient.availableOnStreaming("movie", apiKey).filter { it.posterPath != null }
                         }
                         val showResult = runCatchingCancellable {
-                            val trending = TmdbClient.trendingShows(apiKey).filter { it.posterPath != null }
-                            if (trending.isNotEmpty()) trending else TmdbClient.popularShows(apiKey).filter { it.posterPath != null }
+                            TmdbClient.availableOnStreaming("tv", apiKey).filter { it.posterPath != null }
                         }
 
                         val tasteProfile = all.filter { it.rating >= 4 || favorites.contains(it.id.toString()) }
@@ -999,7 +1002,9 @@ class MainActivity : ComponentActivity() {
                             }.take(20)
                         }
                         recommendedMovies = personalized(movieResult.getOrDefault(emptyList()), "movie")
+                            .filterNot { candidate -> all.any { it.tmdbId == candidate.id && it.mediaType == candidate.type } }
                         recommendedShows = personalized(showResult.getOrDefault(emptyList()), "tv")
+                            .filterNot { candidate -> all.any { it.tmdbId == candidate.id && it.mediaType == candidate.type } }
 
                         fun encodeCache(items: List<TmdbResult>) = JSONArray().apply {
                             items.forEach { item ->
@@ -1031,6 +1036,19 @@ class MainActivity : ComponentActivity() {
                     recommendationsError = ""
                     recommendationsLoading = false
                 }
+            }
+            LaunchedEffect(featuredTitle, apiKey, all) {
+                val candidate = all.firstOrNull {
+                    it.title == featuredTitle && it.status == "WATCHLIST" && it.tmdbId != null
+                }
+                verifiedFeaturedKey = if (candidate != null && apiKey.isNotBlank() &&
+                    candidate.releaseDate.isNotBlank() && candidate.releaseDate <= java.time.LocalDate.now().toString()
+                ) {
+                    val available = runCatchingCancellable {
+                        TmdbClient.isAvailableOnStreaming(candidate.tmdbId!!, candidate.mediaType, apiKey)
+                    }.getOrDefault(false)
+                    if (available) "${candidate.mediaType}:${candidate.tmdbId}" else ""
+                } else ""
             }
             LaunchedEffect(page, exploreQuery, exploreType, apiKey) {
                 val searchKey = "${exploreQuery.trim()}|$exploreType|$apiKey"
@@ -1184,7 +1202,7 @@ class MainActivity : ComponentActivity() {
                                     Spacer(Modifier.height(8.dp))
                                     Text(if (exploreQuery.isBlank()) "DESCUBRA MAIS" else "RESULTADOS DA BUSCA", color = Purple, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, letterSpacing = 1.sp)
                                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        listOf("Em alta" to "trending", "Populares" to "popular", "Mais bem avaliados" to "top_rated", "Recentes" to "recent", "Em breve" to "upcoming", "Franquias" to "franchises").forEach { (label, value) ->
+                                        listOf("Em alta" to "trending", "Populares" to "popular", "Mais bem avaliados" to "top_rated", "Em breve" to "upcoming", "Franquias" to "franchises").forEach { (label, value) ->
                                             CineFilterChip(selected = exploreCategory == value, onClick = { if (value == "franchises" && exploreCategory != "franchises") { previousExploreCategory = exploreCategory; exploreFranchises = emptyList(); exploreFranchisePage = 0; exploreFranchisesCanLoadMore = true }; exploreCategory = value; selectedExploreFranchise = null; exploreCatalogLoadedKey = "" }, label = { Text(label, fontSize = 11.sp) })
                                         }
                                     }
@@ -1220,13 +1238,56 @@ class MainActivity : ComponentActivity() {
                                             } else {
                                                 LazyColumn(state = exploreFranchiseCatalogState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                                                     items(exploreFranchises, key = { "franchise-${it.id}" }) { franchise ->
-                                                        Card(onClick = { selectedExploreFranchise = franchise }, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
-                                                            Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                                                AsyncImage(model = franchise.backdropPath?.let { "https://image.tmdb.org/t/p/w342$it" } ?: franchise.posterPath?.let { "https://image.tmdb.org/t/p/w342$it" }, contentDescription = franchise.name, modifier = Modifier.width(112.dp).height(76.dp).background(Night, RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
-                                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                                    Text(franchise.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                                                    Text("${franchise.parts.size} filmes", color = Muted, fontSize = 12.sp)
-                                                                    Text("Ver franquia  ›", color = Purple, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                                                        val today = java.time.LocalDate.now().toString()
+                                                        val releasedParts = franchise.parts.filter { part ->
+                                                            val date = part.releaseDate.ifBlank { part.year.takeIf { it.length >= 4 }?.let { "$it-12-31" }.orEmpty() }
+                                                            date.isBlank() || date <= today
+                                                        }
+                                                        val watchedCount = releasedParts.count { part ->
+                                                            all.any { it.tmdbId == part.id && it.mediaType == "movie" && it.status == "WATCHED" }
+                                                        }
+                                                        val progress = if (releasedParts.isEmpty()) 0 else watchedCount * 100 / releasedParts.size
+                                                        Card(
+                                                            onClick = { selectedExploreFranchise = franchise },
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            colors = CardDefaults.cardColors(containerColor = Panel),
+                                                            shape = RoundedCornerShape(18.dp)
+                                                        ) {
+                                                            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                                                Box(Modifier.fillMaxWidth().height(132.dp)) {
+                                                                    AsyncImage(
+                                                                        model = franchise.backdropPath?.let { "https://image.tmdb.org/t/p/w780$it" } ?: franchise.posterPath?.let { "https://image.tmdb.org/t/p/w780$it" },
+                                                                        contentDescription = franchise.name,
+                                                                        modifier = Modifier.fillMaxSize(),
+                                                                        contentScale = ContentScale.Crop
+                                                                    )
+                                                                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0x22100D17), Color(0xF5100D17)))))
+                                                                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                                        Text("UNIVERSO CINEMATOGRÁFICO", color = Color(0xFFD0B2FF), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                                                                        Text(franchise.name, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, maxLines = 2)
+                                                                        Text("${franchise.parts.size} filmes • explorar universo  ›", color = Color.White.copy(alpha = .86f), fontSize = 11.sp)
+                                                                    }
+                                                                }
+                                                                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                                        Text(if (releasedParts.isNotEmpty() && watchedCount == releasedParts.size) "Franquia concluída" else "$watchedCount de ${releasedParts.size} filmes assistidos", color = if (releasedParts.isNotEmpty() && watchedCount == releasedParts.size) Color(0xFF65D6A0) else Color(0xFFD0B2FF), fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                                                        Text("$progress%", color = TextMain, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                                                                    }
+                                                                    LinearProgressIndicator(
+                                                                        progress = { progress / 100f },
+                                                                        modifier = Modifier.fillMaxWidth().height(5.dp),
+                                                                        color = if (releasedParts.isNotEmpty() && watchedCount == releasedParts.size) Color(0xFF45B982) else Purple,
+                                                                        trackColor = Color(0xFF292039)
+                                                                    )
+                                                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                                        items(franchise.parts.take(8), key = { it.id }) { part ->
+                                                                            val saved = all.firstOrNull { it.tmdbId == part.id && it.mediaType == "movie" }
+                                                                            Box(Modifier.width(52.dp).height(76.dp)) {
+                                                                                AsyncImage(model = part.posterPath?.let { "https://image.tmdb.org/t/p/w185$it" }, contentDescription = part.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                                                                if (saved?.status == "WATCHED") Text("✓", color = Color.White, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopEnd).background(Color(0xDD08070D), RoundedCornerShape(50)).padding(horizontal = 5.dp, vertical = 1.dp))
+                                                                            }
+                                                                        }
+                                                                    }
                                                                 }
                                                             }
                                                         }
@@ -1286,7 +1347,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     } else {
-                                    Text(when (exploreCategory) { "trending" -> "Em alta nesta semana"; "popular" -> "Os títulos mais populares"; "top_rated" -> "Os mais bem avaliados"; "recent" -> if (exploreType == "movie") "Em cartaz" else "Exibidos hoje"; else -> if (exploreType == "movie") "Próximos lançamentos" else "No ar" }, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    Text(when (exploreCategory) { "trending" -> "Em alta nesta semana"; "popular" -> "Os títulos mais populares"; "top_rated" -> "Os mais bem avaliados"; else -> if (exploreType == "movie") "Lançamentos futuros nos cinemas" else "Séries com estreia futura confirmada" }, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                     if (exploreLoading && exploreResults.isEmpty()) {
                                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Purple) }
                                     } else if (exploreError.isNotBlank() && exploreResults.isEmpty()) {
@@ -1376,10 +1437,11 @@ class MainActivity : ComponentActivity() {
                                                         contentScale = ContentScale.Crop
                                                     )
                                                     Box(Modifier.fillMaxWidth().height(205.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE100D17)))))
+                                                    TmdbRatingBadge(selectedTitle.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
                                                     Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                         Text("EXPERIÊNCIA CINEMATOGRÁFICA", color = Color(0xFFD0B2FF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                                                         Text(selectedTitle.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
-                                                        Text("${if (selectedTitle.type == "tv") "SÉRIE" else "FILME"}  •  ${selectedTitle.year}  •  ${tmdbRatingLabel(selectedTitle.tmdbVoteAverage)}", color = Color.White.copy(alpha = .88f), fontSize = 11.sp)
+                                                        Text("${if (selectedTitle.type == "tv") "SÉRIE" else "FILME"}  •  ${selectedTitle.year}", color = Color.White.copy(alpha = .88f), fontSize = 11.sp)
                                                     }
                                                 }
                                             }
@@ -1403,6 +1465,7 @@ class MainActivity : ComponentActivity() {
                                                             modifier = Modifier.fillMaxSize(),
                                                             contentScale = ContentScale.Fit
                                                         )
+                                                        TmdbRatingBadge(selectedTitle.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
                                                     }
                                                 }
                                                 Column(Modifier.weight(1f)) {
@@ -1419,7 +1482,7 @@ class MainActivity : ComponentActivity() {
                                                         }
                                                         Text(durationLabel, color = Muted, fontSize = 12.sp)
                                                     }
-                                                    Text(tmdbRatingLabel(selectedTitle.tmdbVoteAverage), color = Color(0xFFFFD166), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                                    
                                                     Spacer(Modifier.height(8.dp))
                                                     Text(selectedTitle.overview.ifBlank { "Sinopse indisponível." }, color = Muted, fontSize = 13.sp)
                                                 }
@@ -1643,7 +1706,7 @@ class MainActivity : ComponentActivity() {
                                                         },
                                                         modifier = Modifier.fillMaxWidth(),
                                                         colors = ButtonDefaults.buttonColors(
-                                                            containerColor = if (savedTitle.status == newStatus) Color(0xFF35105F) else Color(0xFF2A2040),
+                                                            containerColor = Purple,
                                                             contentColor = Color.White
                                                         )
                                                     ) {
@@ -1932,12 +1995,15 @@ class MainActivity : ComponentActivity() {
                                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    AsyncImage(
-                                                        model = recommendation.item.posterPath?.let { "https://image.tmdb.org/t/p/w185$it" },
-                                                        contentDescription = recommendation.item.title,
-                                                        modifier = Modifier.width(72.dp).height(108.dp).background(Night, RoundedCornerShape(8.dp)),
-                                                        contentScale = ContentScale.Crop
-                                                    )
+                                                    Box(Modifier.width(72.dp).height(108.dp)) {
+                                                        AsyncImage(
+                                                            model = recommendation.item.posterPath?.let { "https://image.tmdb.org/t/p/w185$it" },
+                                                            contentDescription = recommendation.item.title,
+                                                            modifier = Modifier.fillMaxSize().background(Night, RoundedCornerShape(8.dp)),
+                                                            contentScale = ContentScale.Crop
+                                                        )
+                                                        TmdbRatingBadge(recommendation.item.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
+                                                    }
                                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                         Text(recommendation.item.title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2)
                                                         Text("${if (recommendation.item.type == "tv") "Série" else "Filme"} • ${recommendation.item.year}", color = Muted, fontSize = 10.sp)
@@ -1945,7 +2011,6 @@ class MainActivity : ComponentActivity() {
                                                         recommendation.reasons.forEach { reason ->
                                                             Text("• $reason", color = Muted, fontSize = 10.sp, maxLines = 2)
                                                         }
-                                                        Text(tmdbRatingLabel(recommendation.item.tmdbVoteAverage), color = Color(0xFFFFD166), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                                         val feedbackKey = "${recommendation.item.type}:${recommendation.item.id}"
                                                         val currentFeedback = intelligenceFeedbackMap[feedbackKey]
                                                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -2208,10 +2273,29 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
+                                Row(
+                                    Modifier.fillMaxWidth().padding(top = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text("Visualização", color = Muted, fontSize = 11.sp)
+                                    CineFilterChip(
+                                        selected = myListViewMode == "Grade",
+                                        onClick = { myListViewMode = "Grade"; prefs.edit().putString("my_list_view_mode", "Grade").apply() },
+                                        label = { Text("Grade", fontSize = 10.sp) }
+                                    )
+                                    CineFilterChip(
+                                        selected = myListViewMode == "Lista",
+                                        onClick = { myListViewMode = "Lista"; prefs.edit().putString("my_list_view_mode", "Lista").apply() },
+                                        label = { Text("Lista", fontSize = 10.sp) }
+                                    )
+                                }
                                 Text(
-                                    "${visible.size} títulos • Pressione e segure um pôster para reorganizar.",
-                                    color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp)
+                                    if (myListViewMode == "Grade") "${visible.size} títulos • Pressione e segure um pôster para reorganizar."
+                                    else "${visible.size} títulos na visualização em lista.",
+                                    color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp)
                                 )
+                                if (myListViewMode == "Grade") {
                                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                                     columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
                                     state = myListGridState,
@@ -2324,6 +2408,59 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
+                                } else {
+                                    LazyColumn(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        contentPadding = PaddingValues(bottom = 16.dp)
+                                    ) {
+                                        items(visible, key = { it.id }) { media ->
+                                            Row(
+                                                Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).padding(10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Box(Modifier.width(66.dp).height(96.dp)) {
+                                                    AsyncImage(
+                                                        model = media.posterPath?.let { "https://image.tmdb.org/t/p/w342$it" },
+                                                        contentDescription = media.title,
+                                                        modifier = Modifier.fillMaxSize(),
+                                                        contentScale = ContentScale.Crop
+                                                    )
+                                                    TmdbRatingBadge(media.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
+                                                }
+                                                Column(
+                                                    Modifier.weight(1f).clickable {
+                                                        detailItem = TmdbResult(media.tmdbId ?: 0, media.title, media.mediaType, media.year, media.posterPath, media.overview, media.releaseDate, media.tmdbVoteAverage)
+                                                        detailReturnPage = "Minha lista"
+                                                        detailSeasons = media.seasonProgress.ifBlank { "[]" }
+                                                        navigateTo("Detalhes")
+                                                        if (media.mediaType == "tv" && apiKey.isNotBlank()) lifecycleScope.launch {
+                                                            detailLoading = true
+                                                            val imported = runCatchingCancellable { TmdbClient.seriesSeasons(media.tmdbId ?: 0, apiKey) }.getOrDefault("[]")
+                                                            detailSeasons = mergeSavedSeasonProgress(imported, media.seasonProgress)
+                                                            detailLoading = false
+                                                        }
+                                                    },
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Text(media.title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2)
+                                                    Text("${if (media.mediaType == "tv") "Série" else "Filme"} • ${media.year}", color = Muted, fontSize = 10.sp)
+                                                    Text(
+                                                        when (media.status) { "WATCHED" -> "✓ JÁ ASSISTI"; "WATCHING" -> "TÔ ASSISTINDO"; else -> "QUERO ASSISTIR" },
+                                                        color = Purple, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold
+                                                    )
+                                                    if (media.personalRating > 0) Text("SUA NOTA • ${media.personalRating}/10", color = Purple, fontSize = 9.sp)
+                                                }
+                                                Button(
+                                                    onClick = { lifecycleScope.launch { dao.delete(media) } },
+                                                    modifier = Modifier.height(36.dp),
+                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                                ) { Text("Remover", fontSize = 9.sp, maxLines = 1) }
+                                            }
+                                        }
+                                    }
+                                }
                                 }
                             }
                             "Franquias" -> {
@@ -2422,7 +2559,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     DropdownMenu(expanded = featuredMenu, onDismissRequest = { featuredMenu = false }) {
                                         DropdownMenuItem(text = { Text("Sem destaque") }, onClick = { featuredTitle = ""; prefs.edit().remove("featured_title").apply(); featuredMenu = false })
-                                        all.forEach { media ->
+                                        all.filter { it.status == "WATCHLIST" && it.tmdbId != null }.forEach { media ->
                                             DropdownMenuItem(text = { Text(media.title, maxLines = 1) }, onClick = { featuredTitle = media.title; prefs.edit().putString("featured_title", media.title).apply(); featuredMenu = false })
                                         }
                                     }
@@ -2550,8 +2687,8 @@ class MainActivity : ComponentActivity() {
                                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                                     verticalArrangement = Arrangement.spacedBy(14.dp)
                                 ) {
-                                    val featured = all.firstOrNull { it.title == featuredTitle }
-                                    val selectedFeature = featured?.let {
+                                    val featured = all.firstOrNull { it.title == featuredTitle && it.status == "WATCHLIST" && it.tmdbId != null }
+                                    val selectedFeature = featured?.takeIf { verifiedFeaturedKey == "${it.mediaType}:${it.tmdbId}" }?.let {
                                         TmdbResult(it.tmdbId ?: 0, it.title, it.mediaType, it.year, it.posterPath, it.overview, it.releaseDate, it.tmdbVoteAverage)
                                     }
                                     val heroTitle = selectedFeature ?: visibleIntelligenceItems.firstOrNull()?.item
@@ -2570,6 +2707,31 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
 
+                                    Row(
+                                        Modifier.fillMaxWidth()
+                                            .background(
+                                                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF38205D), Color(0xFF171321))),
+                                                RoundedCornerShape(20.dp)
+                                            )
+                                            .clickable { rouletteSuggestion = null; showRouletteDialog = true }
+                                            .padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            Modifier.size(76.dp).background(Color(0xFF241638), RoundedCornerShape(18.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("🎡", fontSize = 42.sp)
+                                        }
+                                        Spacer(Modifier.width(14.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text("ROLETA CINEVERSO", color = Color(0xFFD7B5FF), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                                            Text("Deixe a escolha por nossa conta", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                                            Text("Sua lista ou uma descoberta aleatória no catálogo.", color = Muted, fontSize = 11.sp)
+                                            Spacer(Modifier.height(7.dp))
+                                            Text("GIRAR AGORA  →", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                                        }
+                                    }
                                     Text("SUA PRÓXIMA SESSÃO", color = Color(0xFFD7B5FF), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
                                     if (heroTitle != null) {
                                         Card(
@@ -2596,6 +2758,7 @@ class MainActivity : ComponentActivity() {
                                                         )
                                                     )
                                                 )
+                                                TmdbRatingBadge(heroTitle.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
                                                 Column(
                                                     Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp),
                                                     verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -2607,7 +2770,7 @@ class MainActivity : ComponentActivity() {
                                                     )
                                                     Text(heroTitle.title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
                                                     Text(
-                                                        "${if (heroTitle.type == "tv") "Série" else "Filme"} • ${heroTitle.year.ifBlank { "Ano indisponível" }} • ${tmdbRatingLabel(heroTitle.tmdbVoteAverage)}",
+                                                        "${if (heroTitle.type == "tv") "Série" else "Filme"} • ${heroTitle.year.ifBlank { "Ano indisponível" }}",
                                                         color = Color.White.copy(alpha = .88f), fontSize = 11.sp
                                                     )
                                                     Text("VER DETALHES  →", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
@@ -2656,7 +2819,10 @@ class MainActivity : ComponentActivity() {
                                         }
                                     } else {
                                         val fallbackDiscoveries = (recommendedMovies + recommendedShows)
-                                            .filter { it.id != heroTitle?.id }
+                                            .filter { item ->
+                                                item.id != heroTitle?.id &&
+                                                    all.none { it.tmdbId == item.id && it.mediaType == item.type }
+                                            }
                                             .distinctBy { "${it.type}:${it.id}" }
                                             .take(8)
                                         if (fallbackDiscoveries.isNotEmpty()) {
@@ -2672,31 +2838,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
 
-                                    Row(
-                                        Modifier.fillMaxWidth()
-                                            .background(
-                                                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF38205D), Color(0xFF171321))),
-                                                RoundedCornerShape(20.dp)
-                                            )
-                                            .clickable { rouletteSuggestion = null; showRouletteDialog = true }
-                                            .padding(16.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(
-                                            Modifier.size(76.dp).background(Color(0xFF241638), RoundedCornerShape(18.dp)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text("🎡", fontSize = 42.sp)
-                                        }
-                                        Spacer(Modifier.width(14.dp))
-                                        Column(Modifier.weight(1f)) {
-                                            Text("ROLETA CINEVERSO", color = Color(0xFFD7B5FF), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                                            Text("Deixe a escolha por nossa conta", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                                            Text("Sua lista ou uma descoberta aleatória no catálogo.", color = Muted, fontSize = 11.sp)
-                                            Spacer(Modifier.height(7.dp))
-                                            Text("GIRAR AGORA  →", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-                                        }
-                                    }
+
                                 }
                             }
                         }
@@ -2705,7 +2847,6 @@ class MainActivity : ComponentActivity() {
                             containerColor = Panel,
                             tonalElevation = 0.dp
                         ) {
-                            var moreMenu by remember { mutableStateOf(false) }
                             listOf("Início", "Minha lista", "Explorar").forEach { destination ->
                                 NavigationBarItem(
                                     selected = page == destination,
@@ -2726,18 +2867,12 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             NavigationBarItem(
-                                selected = page in listOf("Insights", "Calendário", "Config."),
-                                onClick = { moreMenu = true },
-                                icon = { Text("•••", color = Muted, fontSize = 18.sp) },
-                                label = { Text("Mais", fontSize = 9.sp) }
+                                selected = page == "Config.",
+                                onClick = { navigateTo("Config.") },
+                                icon = { Icon(Icons.Default.Settings, contentDescription = "Configurações", tint = if (page == "Config.") Purple else Muted) },
+                                label = { Text("Configurações", fontSize = 9.sp, maxLines = 1) },
+                                alwaysShowLabel = true
                             )
-                            Box {
-                                DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
-                                    listOf("Insights", "Calendário", "Config.").forEach { destination ->
-                                        DropdownMenuItem(text = { Text(destination) }, onClick = { navigateTo(destination); moreMenu = false })
-                                    }
-                                }
-                            }
                         }
                     }
                 }
@@ -3008,18 +3143,38 @@ private fun exploreGenres(type: String): List<Pair<String, Int?>> = if (type == 
 )
 
 
-private fun tmdbRatingLabel(value: Double): String = if (value > 0.0) "★ %.0f%% • TMDB".format(java.util.Locale.US, (value * 10.0).coerceIn(0.0, 100.0)) else "★ Sem avaliação TMDB"
+@Composable
+private fun TmdbRatingBadge(value: Double, modifier: Modifier = Modifier) {
+    if (value > 0.0) {
+        Box(
+            modifier.padding(6.dp)
+                .background(Color(0xD908070D), RoundedCornerShape(50))
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+        ) {
+            Text(
+                "%.0f%%".format(java.util.Locale.US, (value * 10.0).coerceIn(0.0, 100.0)),
+                color = Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1
+            )
+        }
+    }
+}
 
 @Composable
 private fun ExploreMediaCard(item: TmdbResult, savedMedia: MediaItem?, modifier: Modifier = Modifier, onOpen: () -> Unit) {
     Column(modifier.clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         if (!item.posterPath.isNullOrBlank()) {
-            AsyncImage(
-                model = "https://image.tmdb.org/t/p/w342" + item.posterPath,
-                contentDescription = item.title,
-                modifier = Modifier.fillMaxWidth().height(150.dp),
-                contentScale = ContentScale.Crop
-            )
+            Box(Modifier.fillMaxWidth().height(150.dp)) {
+                AsyncImage(
+                    model = "https://image.tmdb.org/t/p/w342" + item.posterPath,
+                    contentDescription = item.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+                TmdbRatingBadge(item.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
+            }
         } else {
             Box(Modifier.fillMaxWidth().height(150.dp).background(Panel, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                 Text("CineVerso", color = Purple, fontSize = 11.sp)
@@ -3027,7 +3182,6 @@ private fun ExploreMediaCard(item: TmdbResult, savedMedia: MediaItem?, modifier:
         }
         Text(item.title, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2, minLines = 2)
         Text(item.year.ifBlank { "Ano indisponível" }, color = Muted, fontSize = 10.sp, maxLines = 1)
-        Text(tmdbRatingLabel(item.tmdbVoteAverage), color = Color(0xFFFFD166), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         if (savedMedia != null) {
             val label = when (savedMedia.status) {
                 "WATCHED" -> "JÁ ASSISTI"
@@ -3084,12 +3238,15 @@ private fun ListToggleButton(inList: Boolean, onClick: () -> Unit) {
 private fun CompactMediaCard(media: MediaItem, modifier: Modifier = Modifier, onRemove: () -> Unit, onOpen: () -> Unit) {
     Column(modifier.clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         if (!media.posterPath.isNullOrBlank()) {
-            AsyncImage(
-                model = "https://image.tmdb.org/t/p/w342${media.posterPath}",
-                contentDescription = media.title,
-                modifier = Modifier.fillMaxWidth().height(150.dp),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop
-            )
+            Box(Modifier.fillMaxWidth().height(150.dp)) {
+                AsyncImage(
+                    model = "https://image.tmdb.org/t/p/w342${media.posterPath}",
+                    contentDescription = media.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                )
+                TmdbRatingBadge(media.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
+            }
         } else {
             Box(Modifier.fillMaxWidth().height(150.dp).background(Panel, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                 Text("CineVerso", color = Purple, fontSize = 11.sp)
@@ -3097,9 +3254,14 @@ private fun CompactMediaCard(media: MediaItem, modifier: Modifier = Modifier, on
         }
         Text(media.title, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2, minLines = 2)
         Text(media.year.ifBlank { "Ano indisponível" }, color = Muted, fontSize = 10.sp, maxLines = 1)
-        Text(tmdbRatingLabel(media.tmdbVoteAverage), color = Color(0xFFFFD166), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         if (media.personalRating > 0) Text("SUA NOTA • ${media.personalRating}/10", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-        Button(onClick = onRemove, contentPadding = PaddingValues(0.dp), modifier = Modifier.height(30.dp)) { Text("Remover da lista", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+        Button(
+            onClick = onRemove,
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+            modifier = Modifier.fillMaxWidth().height(36.dp)
+        ) {
+            Text("Remover da lista", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
     }
 }
 
@@ -3107,27 +3269,33 @@ private fun CompactMediaCard(media: MediaItem, modifier: Modifier = Modifier, on
 private fun RecommendationCard(item: TmdbResult, onOpen: () -> Unit) {
     Column(Modifier.width(116.dp).clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         if (!item.posterPath.isNullOrBlank()) {
-            AsyncImage(model = "https://image.tmdb.org/t/p/w342" + item.posterPath, contentDescription = item.title, modifier = Modifier.fillMaxWidth().height(166.dp))
+            Box(Modifier.fillMaxWidth().height(166.dp)) {
+                AsyncImage(model = "https://image.tmdb.org/t/p/w342" + item.posterPath, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                TmdbRatingBadge(item.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
+            }
         } else {
             Box(Modifier.fillMaxWidth().height(166.dp).background(Panel, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                 Text("CineVerso", color = Purple, fontSize = 12.sp)
             }
         }
         Text(item.title, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2)
-        Text(item.year.ifBlank { "Em alta" }, color = Muted, fontSize = 10.sp)
-        Text(tmdbRatingLabel(item.tmdbVoteAverage), color = Color(0xFFFFD166), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text("${if (item.type == "tv") "Série" else "Filme"} • ${item.year.ifBlank { "Ano indisponível" }}", color = Muted, fontSize = 10.sp)
     }
 }
 
 @Composable
 private fun SearchCard(item: TmdbResult, onOpen: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).clickable(onClick = onOpen).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (!item.posterPath.isNullOrBlank()) AsyncImage(model = "https://image.tmdb.org/t/p/w185${item.posterPath}", contentDescription = item.title, modifier = Modifier.width(58.dp).height(84.dp))
+        if (!item.posterPath.isNullOrBlank()) {
+            Box(Modifier.width(58.dp).height(84.dp)) {
+                AsyncImage(model = "https://image.tmdb.org/t/p/w185${item.posterPath}", contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                TmdbRatingBadge(item.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
+            }
+        }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(item.title, color = TextMain, fontWeight = FontWeight.Bold)
             Text("${if (item.type == "tv") "Série" else "Filme"} • ${item.year.ifBlank { "Ano indisponível" }}", color = Muted, fontSize = 12.sp)
-            Text(tmdbRatingLabel(item.tmdbVoteAverage), color = Color(0xFFFFD166), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             if (item.overview.isNotBlank()) Text(item.overview, color = Muted, fontSize = 11.sp, maxLines = 3)
         }
         Column(horizontalAlignment = Alignment.End) {
@@ -3140,12 +3308,16 @@ private fun SearchCard(item: TmdbResult, onOpen: () -> Unit) {
 private fun MediaCard(media: MediaItem, favorite: Boolean, onFavorite: () -> Unit, onStatus: (String) -> Unit, onProgress: (Int) -> Unit, onEditProgress: () -> Unit, onDelete: () -> Unit, showStatusActions: Boolean = true) {
     Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).padding(12.dp)) {
         Row(verticalAlignment = Alignment.Top) {
-            if (!media.posterPath.isNullOrBlank()) AsyncImage(model = "https://image.tmdb.org/t/p/w342${media.posterPath}", contentDescription = media.title, modifier = Modifier.width(76.dp).height(112.dp))
+            if (!media.posterPath.isNullOrBlank()) {
+                Box(Modifier.width(76.dp).height(112.dp)) {
+                    AsyncImage(model = "https://image.tmdb.org/t/p/w342${media.posterPath}", contentDescription = media.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    TmdbRatingBadge(media.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
+                }
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(media.title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text("${if (media.mediaType == "tv") "Série" else "Filme"} • ${media.year}", color = Muted, fontSize = 12.sp)
-                Text(tmdbRatingLabel(media.tmdbVoteAverage), color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 if (media.personalRating > 0) Text("SUA NOTA • ${media.personalRating}/10", color = Purple, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 if (media.overview.isNotBlank()) Text(media.overview, color = Muted, fontSize = 12.sp, maxLines = 3, modifier = Modifier.padding(top = 4.dp))
                 Button(onClick = onFavorite, contentPadding = PaddingValues(0.dp)) { Text(if (favorite) "♥ Favorito" else "♡ Favoritar", color = Purple) }
@@ -3174,11 +3346,11 @@ private fun MediaCard(media: MediaItem, favorite: Boolean, onFavorite: () -> Uni
         }
         if (showStatusActions) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(onClick = { onStatus("WATCHLIST") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7846C8), contentColor = Color.White)) { Text("Quero assistir", fontSize = 10.sp) }
+                Button(onClick = { onStatus("WATCHLIST") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp), colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = Color.White)) { Text("Quero assistir", fontSize = 10.sp) }
                 if (media.mediaType == "tv") {
-                    Button(onClick = { onStatus("WATCHING") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF276A9B), contentColor = Color.White)) { Text("Tô assistindo", fontSize = 10.sp) }
+                    Button(onClick = { onStatus("WATCHING") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp), colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = Color.White)) { Text("Tô assistindo", fontSize = 10.sp) }
                 }
-                Button(onClick = { onStatus("WATCHED") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF247653), contentColor = Color.White)) { Text("Já assisti", fontSize = 10.sp) }
+                Button(onClick = { onStatus("WATCHED") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp), colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = Color.White)) { Text("Já assisti", fontSize = 10.sp) }
             }
         }
     }
