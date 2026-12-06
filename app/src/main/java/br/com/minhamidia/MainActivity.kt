@@ -2292,7 +2292,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     Box {
                                         IconButton(onClick = { sortMenu = true }) {
-                                            Icon(Icons.Default.Sort, contentDescription = "Ordenar lista", tint = Muted)
+                                            Text("☷", color = Muted, fontSize = 24.sp, fontWeight = FontWeight.Medium)
                                         }
                                         DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
                                             listOf("Manual", "A–Z", "Ano (mais recente)", "Inclusão (mais recente)", "Inclusão (mais antiga)").forEach { mode ->
