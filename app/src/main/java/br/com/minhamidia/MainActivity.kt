@@ -347,6 +347,8 @@ class MainActivity : ComponentActivity() {
             var detailRuntimeLoading by remember { mutableStateOf(false) }
             var detailTrailer by remember { mutableStateOf<br.com.minhamidia.data.TmdbTrailer?>(null) }
             var detailTrailerLoading by remember { mutableStateOf(false) }
+            var detailFranchise by remember { mutableStateOf<br.com.minhamidia.data.TmdbFranchise?>(null) }
+            var detailFranchiseLoading by remember { mutableStateOf(false) }
             var personalRatingInput by remember { mutableIntStateOf(0) }
             var franchiseCollections by remember { mutableStateOf(emptyList<br.com.minhamidia.data.TmdbFranchise>()) }
             var myListFranchiseCollections by remember { mutableStateOf(emptyList<TmdbFranchise>()) }
@@ -509,6 +511,20 @@ class MainActivity : ComponentActivity() {
                 } else {
                     detailTrailer = null
                     detailTrailerLoading = false
+                }
+            }
+
+            LaunchedEffect(page, detailItem?.id, detailItem?.type, apiKey) {
+                val selected = detailItem
+                detailFranchise = null
+                if (page == "Detalhes" && selected != null && selected.type == "movie" && apiKey.isNotBlank()) {
+                    detailFranchiseLoading = true
+                    detailFranchise = runCatchingCancellable {
+                        TmdbClient.franchiseForMovie(selected.id, apiKey)
+                    }.getOrNull()?.takeIf { it.parts.size > 1 }
+                    detailFranchiseLoading = false
+                } else {
+                    detailFranchiseLoading = false
                 }
             }
 
@@ -1423,6 +1439,89 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 }
                                             }
+                                            detailFranchise?.let { franchise ->
+                                                val today = java.time.LocalDate.now().toString()
+                                                val releasedParts = franchise.parts.filter { part ->
+                                                    val date = part.releaseDate.ifBlank {
+                                                        part.year.takeIf { it.length >= 4 }?.let { "${it}-12-31" }.orEmpty()
+                                                    }
+                                                    date.isBlank() || date <= today
+                                                }.distinctBy { it.id }
+                                                val watchedCount = releasedParts.count { part ->
+                                                    all.any { it.tmdbId == part.id && it.mediaType == "movie" && it.status == "WATCHED" }
+                                                }
+                                                val progress = if (releasedParts.isEmpty()) 0 else
+                                                    (watchedCount * 100 / releasedParts.size).coerceIn(0, 100)
+                                                val completed = releasedParts.isNotEmpty() && watchedCount == releasedParts.size
+                                                val relatedParts = releasedParts.filterNot { it.id == selectedTitle.id }
+                                                if (relatedParts.isNotEmpty()) {
+                                                    Column(
+                                                        Modifier.fillMaxWidth()
+                                                            .background(Panel, RoundedCornerShape(16.dp))
+                                                            .padding(14.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                                                    ) {
+                                                        Text("ASSISTA TAMBÉM", color = Purple, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 1.sp)
+                                                        Text(franchise.name, color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                            Text(
+                                                                if (completed) "Franquia concluída" else "${progress}% concluída",
+                                                                color = if (completed) Color(0xFF65D6A0) else Color(0xFFD0B2FF),
+                                                                fontSize = 12.sp,
+                                                                fontWeight = FontWeight.Bold
+                                                            )
+                                                            Text("$watchedCount de ${releasedParts.size} filmes", color = Muted, fontSize = 11.sp)
+                                                        }
+                                                        LinearProgressIndicator(
+                                                            progress = { progress / 100f },
+                                                            modifier = Modifier.fillMaxWidth().height(5.dp),
+                                                            color = if (completed) Color(0xFF45B982) else Purple,
+                                                            trackColor = Panel.copy(alpha = .9f)
+                                                        )
+                                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                            items(relatedParts, key = { it.id }) { part ->
+                                                                val saved = all.firstOrNull { it.tmdbId == part.id && it.mediaType == "movie" }
+                                                                Column(
+                                                                    Modifier.width(104.dp).clickable {
+                                                                        detailItem = part
+                                                                    },
+                                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                                ) {
+                                                                    Box {
+                                                                        AsyncImage(
+                                                                            model = part.posterPath?.let { "https://image.tmdb.org/t/p/w342$it" },
+                                                                            contentDescription = part.title,
+                                                                            modifier = Modifier.fillMaxWidth().height(148.dp)
+                                                                                .background(Night, RoundedCornerShape(9.dp)),
+                                                                            contentScale = ContentScale.Crop
+                                                                        )
+                                                                        if (saved?.status == "WATCHED") {
+                                                                            Text(
+                                                                                "✓",
+                                                                                color = Color(0xFF65D6A0),
+                                                                                fontSize = 15.sp,
+                                                                                fontWeight = FontWeight.ExtraBold,
+                                                                                modifier = Modifier.align(Alignment.TopEnd)
+                                                                                    .padding(6.dp)
+                                                                                    .background(Night.copy(alpha = .82f), RoundedCornerShape(50))
+                                                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                                            )
+                                                                        }
+                                                                    }
+                                                                    Text(part.title, color = TextMain, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2)
+                                                                    Text(part.year.ifBlank { "Ano indisponível" }, color = Muted, fontSize = 9.sp)
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            if (detailFranchiseLoading && detailFranchise == null) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    CircularProgressIndicator(color = Purple, modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                                    Text("Verificando franquia…", color = Muted, fontSize = 11.sp)
+                                                }
+                                            }
                                             Spacer(Modifier.height(12.dp))
                                             OutlinedButton(
                                                 onClick = {
@@ -2077,10 +2176,10 @@ class MainActivity : ComponentActivity() {
                                     }
                                 } else {
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                                    items(listOf("Quero assistir", "Tô assistindo", "Já assisti", "Franquias")) { statusOption ->
+                                    items(listOf("Quero assistir", "Tô assistindo", "Já assisti")) { statusOption ->
                                         FilterChip(
                                             selected = filter == statusOption,
-                                            onClick = { if (statusOption != "Franquias") lastNormalListFilter = statusOption; filter = statusOption },
+                                            onClick = { lastNormalListFilter = statusOption; filter = statusOption },
                                             label = { Text(statusOption, fontSize = 11.sp) }
                                         )
                                     }
