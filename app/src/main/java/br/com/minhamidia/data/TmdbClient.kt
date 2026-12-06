@@ -610,6 +610,24 @@ object TmdbClient {
     suspend fun movieReleaseInfo(id: Int, credential: String): JSONObject =
         requestObject("/movie/$id", credential, mapOf("language" to "pt-BR"))
 
+    suspend fun movieBrazilReleaseDate(id: Int, credential: String): String? {
+        val results = requestObject("/movie/$id/release_dates", credential, emptyMap())
+            .optJSONArray("results") ?: return null
+        val brazil = (0 until results.length())
+            .mapNotNull { results.optJSONObject(it) }
+            .firstOrNull { it.optString("iso_3166_1") == "BR" }
+            ?.optJSONArray("release_dates") ?: return null
+        val releases = (0 until brazil.length()).mapNotNull { index ->
+            val item = brazil.optJSONObject(index) ?: return@mapNotNull null
+            val date = item.optString("release_date").take(10)
+            val parsed = runCatching { java.time.LocalDate.parse(date) }.getOrNull() ?: return@mapNotNull null
+            val type = item.optInt("type")
+            val priority = when (type) { 3 -> 0; 2 -> 1; 4 -> 2; 5 -> 3; 6 -> 4; 1 -> 5; else -> 6 }
+            Triple(priority, parsed, date)
+        }
+        return releases.minWithOrNull(compareBy<Triple<Int, java.time.LocalDate, String>> { it.first }.thenBy { it.second })?.third
+    }
+
     suspend fun seriesSeasons(id: Int, credential: String): String {
         val seasons = requestObject("/tv/$id", credential, mapOf("language" to "pt-BR"))
             .optJSONArray("seasons") ?: return "[]"
