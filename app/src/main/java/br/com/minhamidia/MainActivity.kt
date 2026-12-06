@@ -2006,8 +2006,8 @@ class MainActivity : ComponentActivity() {
                                                         TmdbRatingBadge(recommendation.item.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
                                                     }
                                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                        Text(recommendation.item.title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2)
-                                                        Text("${if (recommendation.item.type == "tv") "Série" else "Filme"} • ${recommendation.item.year}", color = Muted, fontSize = 10.sp)
+                                                        Text(recommendation.item.title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2, minLines = 2)
+                                                        Text("${if (recommendation.item.type == "tv") "Série" else "Filme"} • ${recommendation.item.year}", color = Muted, fontSize = 10.sp, maxLines = 1)
                                                         Text("${if (recommendation.personalized) "AFINIDADE" else "RELEVÂNCIA"} • ${recommendation.score}%", color = Purple, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
                                                         recommendation.reasons.forEach { reason ->
                                                             Text("• $reason", color = Muted, fontSize = 10.sp, maxLines = 2)
@@ -2445,8 +2445,8 @@ class MainActivity : ComponentActivity() {
                                                     },
                                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                                 ) {
-                                                    Text(media.title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2)
-                                                    Text("${if (media.mediaType == "tv") "Série" else "Filme"} • ${media.year}", color = Muted, fontSize = 10.sp)
+                                                    Text(media.title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2, minLines = 2)
+                                                    Text("${if (media.mediaType == "tv") "Série" else "Filme"} • ${media.year}", color = Muted, fontSize = 10.sp, maxLines = 1)
                                                     Text(
                                                         when (media.status) { "WATCHED" -> "✓ JÁ ASSISTI"; "WATCHING" -> "TÔ ASSISTINDO"; else -> "QUERO ASSISTIR" },
                                                         color = Purple, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold
@@ -3151,11 +3151,12 @@ private fun TmdbRatingBadge(value: Double, modifier: Modifier = Modifier) {
             modifier.padding(4.dp).size(42.dp),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = androidx.compose.material.icons.Icons.Filled.Star,
-                contentDescription = "Nota TMDB",
-                tint = Color(0xFFFFC928),
-                modifier = Modifier.fillMaxSize()
+            Text(
+                "★",
+                color = Color(0xFFFFC928),
+                fontSize = 38.sp,
+                lineHeight = 38.sp,
+                modifier = Modifier.align(Alignment.Center)
             )
             Text(
                 "%.1f".format(java.util.Locale("pt", "BR"), value.coerceIn(0.0, 10.0)),
@@ -3284,8 +3285,8 @@ private fun RecommendationCard(item: TmdbResult, onOpen: () -> Unit) {
                 Text("CineVerso", color = Purple, fontSize = 12.sp)
             }
         }
-        Text(item.title, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2)
-        Text("${if (item.type == "tv") "Série" else "Filme"} • ${item.year.ifBlank { "Ano indisponível" }}", color = Muted, fontSize = 10.sp)
+        Text(item.title, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2, minLines = 2)
+        Text("${if (item.type == "tv") "Série" else "Filme"} • ${item.year.ifBlank { "Ano indisponível" }}", color = Muted, fontSize = 10.sp, maxLines = 1)
     }
 }
 
@@ -3300,8 +3301,8 @@ private fun SearchCard(item: TmdbResult, onOpen: () -> Unit) {
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(item.title, color = TextMain, fontWeight = FontWeight.Bold)
-            Text("${if (item.type == "tv") "Série" else "Filme"} • ${item.year.ifBlank { "Ano indisponível" }}", color = Muted, fontSize = 12.sp)
+            Text(item.title, color = TextMain, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2)
+            Text("${if (item.type == "tv") "Série" else "Filme"} • ${item.year.ifBlank { "Ano indisponível" }}", color = Muted, fontSize = 12.sp, maxLines = 1)
             if (item.overview.isNotBlank()) Text(item.overview, color = Muted, fontSize = 11.sp, maxLines = 3)
         }
         Column(horizontalAlignment = Alignment.End) {
@@ -3322,8 +3323,8 @@ private fun MediaCard(media: MediaItem, favorite: Boolean, onFavorite: () -> Uni
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(media.title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text("${if (media.mediaType == "tv") "Série" else "Filme"} • ${media.year}", color = Muted, fontSize = 12.sp)
+                Text(media.title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 2, minLines = 2)
+                Text("${if (media.mediaType == "tv") "Série" else "Filme"} • ${media.year}", color = Muted, fontSize = 12.sp, maxLines = 1)
                 if (media.personalRating > 0) Text("SUA NOTA • ${media.personalRating}/10", color = Purple, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 if (media.overview.isNotBlank()) Text(media.overview, color = Muted, fontSize = 12.sp, maxLines = 3, modifier = Modifier.padding(top = 4.dp))
                 Button(onClick = onFavorite, contentPadding = PaddingValues(0.dp)) { Text(if (favorite) "♥ Favorito" else "♡ Favoritar", color = Purple) }
