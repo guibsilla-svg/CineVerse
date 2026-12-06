@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -474,6 +475,7 @@ class MainActivity : ComponentActivity() {
             val statisticsState = rememberLazyListState()
             val calendarState = rememberLazyListState()
             val myListGridState = rememberLazyGridState()
+            val myListListState = rememberLazyListState()
             val rouletteWheelRotation = remember { Animatable(0f) }
             val rouletteScope = rememberCoroutineScope()
             var editingSeries by remember { mutableStateOf<MediaItem?>(null) }
@@ -1101,6 +1103,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val availableYears = all.mapNotNull { it.year.toIntOrNull() }.distinct().sortedDescending()
+            val statusCounts = mapOf(
+                "Quero assistir" to all.count { it.status == "WATCHLIST" || (it.mediaType == "movie" && it.status == "WATCHING") },
+                "Tô assistindo" to all.count { it.mediaType == "tv" && it.status == "WATCHING" },
+                "Já assisti" to all.count { it.status == "WATCHED" }
+            )
+            val myListHeaderVisible = if (myListViewMode == "Grade") {
+                myListGridState.firstVisibleItemIndex == 0 && myListGridState.firstVisibleItemScrollOffset == 0
+            } else {
+                myListListState.firstVisibleItemIndex == 0 && myListListState.firstVisibleItemScrollOffset == 0
+            }
             val visibleUnsorted = all.filter { media ->
                 val categoryMatches = when (categoryFilter) {
                     "FILMES" -> media.mediaType == "movie"
@@ -2266,63 +2278,38 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 } else {
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                                    items(listOf("Quero assistir", "Tô assistindo", "Já assisti")) { statusOption ->
-                                        CineFilterChip(
-                                            selected = filter == statusOption,
-                                            onClick = { lastNormalListFilter = statusOption; filter = statusOption },
-                                            label = { Text(statusOption, fontSize = 11.sp) }
-                                        )
-                                    }
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                                    Text("Categoria:", color = Muted, fontSize = 12.sp)
-                                    listOf("FILMES", "SÉRIES").forEach { item -> CineFilterChip(selected = categoryFilter == item, onClick = { categoryFilter = item; yearFilter = "Todos" }, label = { Text(if (item == "FILMES") "Filmes" else "Séries", fontSize = 11.sp) }) }
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                    var yearMenu by remember { mutableStateOf(false) }
-                                    var sortMenu by remember { mutableStateOf(false) }
-                                    Box {
-                                        Button(onClick = { yearMenu = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("Ano: $yearFilter", fontSize = 11.sp) }
-                                        DropdownMenu(expanded = yearMenu, onDismissRequest = { yearMenu = false }) {
-                                            (listOf("Todos") + availableYears.map { it.toString() }).forEach { year ->
-                                                DropdownMenuItem(text = { Text(year) }, onClick = { yearFilter = year; yearMenu = false })
+                                if (myListHeaderVisible) {
+                                    Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        listOf(Triple("Quero assistir", "▣", statusCounts["Quero assistir"] ?: 0), Triple("Tô assistindo", "▶", statusCounts["Tô assistindo"] ?: 0), Triple("Já assisti", "✓", statusCounts["Já assisti"] ?: 0)).forEach { (statusOption, symbol, count) ->
+                                            Column(Modifier.weight(1f).background(if (filter == statusOption) Purple else Panel, RoundedCornerShape(11.dp)).clickable { lastNormalListFilter = statusOption; filter = statusOption }.padding(horizontal = 6.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                Text(symbol, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                                Text(statusOption, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                                Text(count.toString(), color = Color.White.copy(alpha = 0.8f), fontSize = 10.sp)
                                             }
                                         }
                                     }
-                                    Box {
-                                        IconButton(onClick = { sortMenu = true }) {
-                                            Text("☷", color = Muted, fontSize = 24.sp, fontWeight = FontWeight.Medium)
-                                        }
-                                        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                                            listOf("Manual", "A–Z", "Ano (mais recente)", "Inclusão (mais recente)", "Inclusão (mais antiga)").forEach { mode ->
-                                                DropdownMenuItem(text = { Text(mode) }, onClick = { sortMode = mode; sortMenu = false })
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 7.dp)) {
+                                        Text("Categoria:", color = Muted, fontSize = 12.sp)
+                                        listOf("FILMES", "SÉRIES").forEach { item -> CineFilterChip(selected = categoryFilter == item, onClick = { categoryFilter = item; yearFilter = "Todos" }, label = { Text(if (item == "FILMES") "Filmes" else "Séries", fontSize = 11.sp) }) }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        var filterMenu by remember { mutableStateOf(false) }
+                                        Box {
+                                            IconButton(onClick = { filterMenu = true }) { Icon(Icons.Filled.FilterList, contentDescription = "Filtrar e ordenar", tint = if (yearFilter != "Todos" || sortMode != "Manual") Purple else Muted) }
+                                            DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
+                                                DropdownMenuItem(text = { Text("ORDENAR POR", color = Purple, fontWeight = FontWeight.Bold) }, onClick = {}, enabled = false)
+                                                listOf("Manual", "A–Z", "Ano (mais recente)", "Inclusão (mais recente)", "Inclusão (mais antiga)").forEach { mode -> DropdownMenuItem(text = { Text((if (sortMode == mode) "✓ " else "") + mode) }, onClick = { sortMode = mode; filterMenu = false }) }
+                                                Divider()
+                                                DropdownMenuItem(text = { Text("ANO DE LANÇAMENTO", color = Purple, fontWeight = FontWeight.Bold) }, onClick = {}, enabled = false)
+                                                (listOf("Todos") + availableYears.map { it.toString() }).forEach { year -> DropdownMenuItem(text = { Text((if (yearFilter == year) "✓ " else "") + year) }, onClick = { yearFilter = year; filterMenu = false }) }
                                             }
                                         }
+                                        Text(if (yearFilter == "Todos") "Todos os anos" else yearFilter, color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                        CineFilterChip(selected = myListViewMode == "Grade", onClick = { myListViewMode = "Grade"; prefs.edit().putString("my_list_view_mode", "Grade").apply() }, label = { Text("Grade", fontSize = 10.sp) })
+                                        CineFilterChip(selected = myListViewMode == "Lista", onClick = { myListViewMode = "Lista"; prefs.edit().putString("my_list_view_mode", "Lista").apply() }, label = { Text("Lista", fontSize = 10.sp) })
                                     }
+                                    Text(if (myListViewMode == "Grade") "${visible.size} títulos • Pressione e segure um pôster para reorganizar." else "${visible.size} títulos na visualização em lista.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
                                 }
-                                Row(
-                                    Modifier.fillMaxWidth().padding(top = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text("Visualização", color = Muted, fontSize = 11.sp)
-                                    CineFilterChip(
-                                        selected = myListViewMode == "Grade",
-                                        onClick = { myListViewMode = "Grade"; prefs.edit().putString("my_list_view_mode", "Grade").apply() },
-                                        label = { Text("Grade", fontSize = 10.sp) }
-                                    )
-                                    CineFilterChip(
-                                        selected = myListViewMode == "Lista",
-                                        onClick = { myListViewMode = "Lista"; prefs.edit().putString("my_list_view_mode", "Lista").apply() },
-                                        label = { Text("Lista", fontSize = 10.sp) }
-                                    )
-                                }
-                                Text(
-                                    if (myListViewMode == "Grade") "${visible.size} títulos • Pressione e segure um pôster para reorganizar."
-                                    else "${visible.size} títulos na visualização em lista.",
-                                    color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp)
-                                )
                                 if (myListViewMode == "Grade") {
                                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                                     columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
@@ -2438,6 +2425,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 } else {
                                     LazyColumn(
+                                        state = myListListState,
                                         modifier = Modifier.weight(1f),
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                         contentPadding = PaddingValues(bottom = 16.dp)
