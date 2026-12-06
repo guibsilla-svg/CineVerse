@@ -467,6 +467,7 @@ class MainActivity : ComponentActivity() {
             var exploreFranchisePage by remember { mutableStateOf(0) }
             var exploreFranchisesCanLoadMore by remember { mutableStateOf(true) }
             val exploreListState = rememberLazyListState()
+            val homeScrollState = rememberScrollState()
             val exploreFranchiseCatalogState = rememberLazyListState()
             val exploreFranchiseMoviesState = rememberLazyListState()
             val searchResultsState = rememberLazyListState()
@@ -1121,6 +1122,9 @@ class MainActivity : ComponentActivity() {
             } else {
                 myListListState.firstVisibleItemIndex == 0 && myListListState.firstVisibleItemScrollOffset == 0
             }
+            val availableListDecades = all.mapNotNull { it.year.toIntOrNull()?.takeIf { year -> year > 0 } }
+                .map { (it / 10) * 10 }.distinct().sortedDescending()
+            val listDecadeOptions = listOf("Todos") + availableListDecades.map { decade -> "$decade–${decade + 9}" }
             val exploreHeaderVisible = when {
                 selectedExploreFranchise != null ->
                     exploreFranchiseMoviesState.firstVisibleItemIndex == 0 && exploreFranchiseMoviesState.firstVisibleItemScrollOffset == 0
@@ -1152,7 +1156,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme(primary = palette.third, onPrimary = Color.White, secondary = PurpleSecondary, onSecondary = Color.White, secondaryContainer = PurpleSecondary, onSecondaryContainer = Color.White, tertiary = Color(0xFF39C99A), onTertiary = Color(0xFF07140F), background = palette.first, surface = palette.second, surfaceVariant = Color(0xFF292039), onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted)) {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = palette.first) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-                        if (page != "Minha lista" && (page != "Explorar" || exploreHeaderVisible)) {
+                        if (page != "Minha lista" && page != "Detalhes" && (page != "Explorar" || exploreHeaderVisible) && (page != "Início" || homeScrollState.value == 0)) {
                             Box(
                                 Modifier.fillMaxWidth().height(56.dp),
                                 contentAlignment = Alignment.Center
@@ -1185,6 +1189,7 @@ class MainActivity : ComponentActivity() {
                         when (page) {
                             "Explorar" -> {
                                 Column(Modifier.weight(1f)) {
+                                    if (exploreHeaderVisible) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                         CineFilterChip(selected = exploreType == "movie", onClick = { exploreType = "movie" }, label = { Text("Filmes") })
                                         CineFilterChip(selected = exploreType == "tv", onClick = { exploreType = "tv" }, label = { Text("Séries") })
@@ -1226,6 +1231,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     }
                                     Spacer(Modifier.height(8.dp))
+                                    }
                                     if (exploreCategory == "franchises") {
                                         if (selectedExploreFranchise == null) {
                                             Button(onClick = { exploreCategory = previousExploreCategory; selectedExploreFranchise = null; exploreCatalogLoadedKey = "" }) {
@@ -1448,9 +1454,25 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 }
                                             }
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Button(onClick = { returnFromDetails() }) { Text("← Voltar") }
-                                                Text("DETALHES", color = Purple, fontWeight = FontWeight.Bold)
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                OutlinedButton(
+                                                    onClick = { returnFromDetails() },
+                                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                                    modifier = Modifier.height(38.dp)
+                                                ) { Text("← Voltar", fontSize = 12.sp) }
+                                                Text(
+                                                    "DETALHES",
+                                                    color = Purple,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 11.sp,
+                                                    letterSpacing = 1.sp,
+                                                    modifier = Modifier.background(Panel, RoundedCornerShape(8.dp))
+                                                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                                                )
                                             }
                                             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
                                                 if (!selectedTitle.posterPath.isNullOrBlank()) {
@@ -2319,7 +2341,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                                 Divider()
                                                 DropdownMenuItem(text = { Text("DÉCADA DE LANÇAMENTO", color = Purple, fontWeight = FontWeight.Bold) }, onClick = {}, enabled = false)
-                                                listOf("Todos", "2020–2029", "2010–2019", "2000–2009", "1990–1999", "1980–1989", "1970–1979", "1960–1969", "1950–1959", "Antes de 1950").forEach { decade ->
+                                                listDecadeOptions.forEach { decade ->
                                                     DropdownMenuItem(
                                                         text = { Text((if (yearFilter == decade) "✓ " else "") + decade) },
                                                         onClick = { yearFilter = decade; filterMenu = false }
@@ -2672,7 +2694,7 @@ class MainActivity : ComponentActivity() {
 
                             else -> {
                                 Column(
-                                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                                    Modifier.weight(1f).fillMaxWidth().verticalScroll(homeScrollState),
                                     verticalArrangement = Arrangement.spacedBy(14.dp)
                                 ) {
                                     val featured = all.firstOrNull { it.title == featuredTitle && it.status == "WATCHLIST" && it.tmdbId != null }
