@@ -1209,9 +1209,9 @@ class MainActivity : ComponentActivity() {
                                     )
                                     Spacer(Modifier.height(8.dp))
                                     Text(if (exploreQuery.isBlank()) "DESCUBRA MAIS" else "RESULTADOS DA BUSCA", color = Purple, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, letterSpacing = 1.sp)
-                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         listOf("Em alta" to "trending", "Populares" to "popular", "Mais bem avaliados" to "top_rated", "Em breve" to "upcoming", "Franquias" to "franchises").forEach { (label, value) ->
-                                            CineFilterChip(selected = exploreCategory == value, onClick = { if (value == "franchises" && exploreCategory != "franchises") { previousExploreCategory = exploreCategory; exploreFranchises = emptyList(); exploreFranchisePage = 0; exploreFranchisesCanLoadMore = true }; exploreCategory = value; selectedExploreFranchise = null; exploreCatalogLoadedKey = "" }, label = { Text(label, fontSize = 11.sp) })
+                                            CineFilterChip(selected = exploreCategory == value, onClick = { if (value == "franchises" && exploreCategory != "franchises") { previousExploreCategory = exploreCategory; exploreFranchises = emptyList(); exploreFranchisePage = 0; exploreFranchisesCanLoadMore = true }; exploreCategory = value; selectedExploreFranchise = null; exploreCatalogLoadedKey = "" }, label = { Text(label, fontSize = 9.sp) })
                                         }
                                     }
                                     var exploreGenreMenu by remember { mutableStateOf(false) }
@@ -1245,7 +1245,7 @@ class MainActivity : ComponentActivity() {
                                             } else if (exploreError.isNotBlank() && exploreFranchises.isEmpty()) {
                                                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text(exploreError, color = Muted) }
                                             } else {
-                                                LazyColumn(state = exploreFranchiseCatalogState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                                                LazyColumn(state = exploreFranchiseCatalogState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = 22.dp)) {
                                                     items(exploreFranchises, key = { "franchise-${it.id}" }) { franchise ->
                                                         val today = java.time.LocalDate.now().toString()
                                                         val releasedParts = franchise.parts.filter { part ->
@@ -1339,7 +1339,7 @@ class MainActivity : ComponentActivity() {
                                                 Text(selectedExploreFranchise!!.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)
                                             }
                                             Text("FILMES EM ORDEM DE LANÇAMENTO", color = Muted, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp)
-                                            LazyColumn(state = exploreFranchiseMoviesState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                                            LazyColumn(state = exploreFranchiseMoviesState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = 22.dp)) {
                                                 items(selectedExploreFranchise!!.parts.chunked(3), key = { row -> "franchise-films-${row.firstOrNull()?.id ?: 0}" }) { rowItems ->
                                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                                                         rowItems.forEach { item ->
@@ -1362,7 +1362,7 @@ class MainActivity : ComponentActivity() {
                                     } else if (exploreError.isNotBlank() && exploreResults.isEmpty()) {
                                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text(exploreError, color = Muted) }
                                     } else {
-                                        LazyColumn(state = exploreListState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                                        LazyColumn(state = exploreListState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = 22.dp)) {
                                             items(exploreResults.chunked(3), key = { row -> "explore-" + (row.firstOrNull()?.id ?: 0) }) { rowItems ->
                                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                                                     rowItems.forEach { item ->
@@ -3226,6 +3226,7 @@ private fun CineFilterChip(
         selected = selected,
         onClick = onClick,
         enabled = enabled,
+        modifier = Modifier.height(32.dp),
         label = label,
         colors = FilterChipDefaults.filterChipColors(
             containerColor = Color(0xFF292039),
