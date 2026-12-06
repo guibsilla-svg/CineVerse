@@ -3193,21 +3193,6 @@ private fun CineFilterChip(
 }
 
 @Composable
-private fun ListToggleButton(inList: Boolean, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(32.dp),
-        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (inList) PurpleSecondary else Purple,
-            contentColor = Color.White
-        )
-    ) {
-        Text(if (inList) "NA MINHA LISTA" else "+ MINHA LISTA", fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-    }
-}
-
-@Composable
 private fun CompactMediaCard(media: MediaItem, modifier: Modifier = Modifier, onRemove: () -> Unit, onOpen: () -> Unit) {
     var actionsExpanded by remember(media.id) { mutableStateOf(false) }
     Column(modifier.clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(4.dp)) {
