@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -325,18 +326,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
             var filter by remember { mutableStateOf("Quero assistir") }
-            var categoryFilter by remember { mutableStateOf("FILMES") }
+            var categoryFilter by remember { mutableStateOf("TODOS") }
             var yearFilter by remember { mutableStateOf("Todos") }
             var searchYearPeriod by remember { mutableStateOf("Todos") }
             var exploreYearPeriod by remember { mutableStateOf("Todos") }
             var detailCast by remember { mutableStateOf(emptyList<br.com.minhamidia.data.TmdbCastMember>()) }
             var detailCastLoading by remember { mutableStateOf(false) }
             var detailBackdropPath by remember { mutableStateOf<String?>(null) }
-            var sortMode by remember { mutableStateOf("Manual") }
-            var draggedPosterId by remember { mutableStateOf<Long?>(null) }
-            var dragOrder by remember { mutableStateOf<List<Long>>(emptyList()) }
-            var dragPointer by remember { mutableStateOf(Offset.Zero) }
-            val latestDragOrder by rememberUpdatedState(dragOrder)
+            var sortMode by remember { mutableStateOf("Inclusão (mais recente)") }
             var results by remember { mutableStateOf(emptyList<TmdbResult>()) }
             var detailItem by remember { mutableStateOf<TmdbResult?>(null) }
             fun returnFromDetails() {
@@ -1102,16 +1099,33 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            val availableYears = all.mapNotNull { it.year.toIntOrNull() }.distinct().sortedDescending()
             val statusCounts = mapOf(
                 "Quero assistir" to all.count { it.status == "WATCHLIST" || (it.mediaType == "movie" && it.status == "WATCHING") },
                 "Tô assistindo" to all.count { it.mediaType == "tv" && it.status == "WATCHING" },
                 "Já assisti" to all.count { it.status == "WATCHED" }
             )
+            val statusMovieCounts = mapOf(
+                "Quero assistir" to all.count { it.mediaType == "movie" && (it.status == "WATCHLIST" || it.status == "WATCHING") },
+                "Tô assistindo" to 0,
+                "Já assisti" to all.count { it.mediaType == "movie" && it.status == "WATCHED" }
+            )
+            val statusSeriesCounts = mapOf(
+                "Quero assistir" to all.count { it.mediaType == "tv" && it.status == "WATCHLIST" },
+                "Tô assistindo" to all.count { it.mediaType == "tv" && it.status == "WATCHING" },
+                "Já assisti" to all.count { it.mediaType == "tv" && it.status == "WATCHED" }
+            )
             val myListHeaderVisible = if (myListViewMode == "Grade") {
                 myListGridState.firstVisibleItemIndex == 0 && myListGridState.firstVisibleItemScrollOffset == 0
             } else {
                 myListListState.firstVisibleItemIndex == 0 && myListListState.firstVisibleItemScrollOffset == 0
+            }
+            val exploreHeaderVisible = when {
+                selectedExploreFranchise != null ->
+                    exploreFranchiseMoviesState.firstVisibleItemIndex == 0 && exploreFranchiseMoviesState.firstVisibleItemScrollOffset == 0
+                exploreCategory == "franchises" ->
+                    exploreFranchiseCatalogState.firstVisibleItemIndex == 0 && exploreFranchiseCatalogState.firstVisibleItemScrollOffset == 0
+                else ->
+                    exploreListState.firstVisibleItemIndex == 0 && exploreListState.firstVisibleItemScrollOffset == 0
             }
             val visibleUnsorted = all.filter { media ->
                 val categoryMatches = when (categoryFilter) {
@@ -1125,46 +1139,18 @@ class MainActivity : ComponentActivity() {
                     "Já assisti" -> media.status == "WATCHED"
                     else -> true
                 }
-                (yearFilter == "Todos" || media.year == yearFilter) && categoryMatches && statusMatches
+                yearMatches(media.year, yearFilter) && categoryMatches && statusMatches
             }
-            val manualVisible = visibleUnsorted.sortedWith(compareBy<MediaItem> { if (it.sortOrder > 0) it.sortOrder else it.id }.thenBy { it.id })
             val visible = when (sortMode) {
                 "A–Z" -> visibleUnsorted.sortedBy { it.title.lowercase(java.util.Locale.ROOT) }
                 "Ano (mais recente)" -> visibleUnsorted.sortedByDescending { it.year.toIntOrNull() ?: 0 }
-                "Inclusão (mais recente)" -> visibleUnsorted.sortedByDescending { it.id }
                 "Inclusão (mais antiga)" -> visibleUnsorted.sortedBy { it.id }
-                else -> if (draggedPosterId != null && dragOrder.isNotEmpty()) {
-                    val byId = manualVisible.associateBy { it.id }
-                    dragOrder.mapNotNull { byId[it] } + manualVisible.filter { it.id !in dragOrder }
-                } else manualVisible
-            }
-            // Bounds são escritos por callbacks de layout na thread principal;
-            // não precisam integrar o Snapshot observável do Compose.
-            val posterBounds = remember { mutableMapOf<Long, Rect>() }
-            val latestVisibleIds by rememberUpdatedState(visible.map { it.id }.toSet())
-            fun persistManualOrder(orderedIds: List<Long>) {
-                if (sortMode != "Manual" || orderedIds.isEmpty()) return
-                val orderedVisible = orderedIds.mapNotNull { id -> all.firstOrNull { it.id == id } }
-                val visibleIds = orderedVisible.map { it.id }.toSet()
-                if (orderedVisible.size != visibleIds.size) return
-                val completeOrder = all.sortedWith(compareBy<MediaItem> { if (it.sortOrder > 0) it.sortOrder else it.id }.thenBy { it.id }).toMutableList()
-                var nextVisible = 0
-                for (index in completeOrder.indices) {
-                    if (completeOrder[index].id in visibleIds) {
-                        if (nextVisible >= orderedVisible.size) return
-                        completeOrder[index] = orderedVisible[nextVisible++]
-                    }
-                }
-                lifecycleScope.launch {
-                    completeOrder.forEachIndexed { index, item ->
-                        dao.update(item.copy(sortOrder = (index + 1L) * 1000L))
-                    }
-                }
+                else -> visibleUnsorted.sortedByDescending { it.id }
             }
             MaterialTheme(colorScheme = darkColorScheme(primary = palette.third, onPrimary = Color.White, secondary = PurpleSecondary, onSecondary = Color.White, secondaryContainer = PurpleSecondary, onSecondaryContainer = Color.White, tertiary = Color(0xFF39C99A), onTertiary = Color(0xFF07140F), background = palette.first, surface = palette.second, surfaceVariant = Color(0xFF292039), onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted)) {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = palette.first) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-                        if (page != "Minha lista") {
+                        if (page != "Minha lista" && (page != "Explorar" || exploreHeaderVisible)) {
                             Box(
                                 Modifier.fillMaxWidth().height(56.dp),
                                 contentAlignment = Alignment.Center
@@ -2290,33 +2276,63 @@ class MainActivity : ComponentActivity() {
                                             ) {
                                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                                     Text(statusOption, color = if (filter == statusOption) Color.White else Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                                    Text(symbol, color = Color.White.copy(alpha = if (filter == statusOption) 1f else 0.72f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                    if (statusOption == "Quero assistir") {
+                                                        Icon(Icons.Filled.Bookmark, contentDescription = "Quero assistir", tint = Color.White.copy(alpha = if (filter == statusOption) 1f else 0.72f), modifier = Modifier.size(14.dp))
+                                                    } else {
+                                                        Text(symbol, color = Color.White.copy(alpha = if (filter == statusOption) 1f else 0.72f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                    }
                                                 }
                                                 Text(count.toString(), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                                Text(
+                                                    "${statusMovieCounts[statusOption] ?: 0} filmes • ${statusSeriesCounts[statusOption] ?: 0} séries",
+                                                    color = Color.White.copy(alpha = if (filter == statusOption) 0.88f else 0.62f),
+                                                    fontSize = 8.sp,
+                                                    maxLines = 1
+                                                )
                                             }
                                         }
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 7.dp)) {
-                                        Text("Categoria:", color = Muted, fontSize = 12.sp)
-                                        listOf("FILMES", "SÉRIES").forEach { item -> CineFilterChip(selected = categoryFilter == item, onClick = { categoryFilter = item; yearFilter = "Todos" }, label = { Text(if (item == "FILMES") "Filmes" else "Séries", fontSize = 11.sp) }) }
                                     }
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                         var filterMenu by remember { mutableStateOf(false) }
                                         Box {
-                                            IconButton(onClick = { filterMenu = true }) { Icon(Icons.Filled.FilterList, contentDescription = "Filtrar e ordenar", tint = if (yearFilter != "Todos" || sortMode != "Manual") Purple else Muted) }
+                                            IconButton(onClick = { filterMenu = true }) {
+                                                Icon(
+                                                    Icons.Filled.FilterList,
+                                                    contentDescription = "Filtrar Minha Lista",
+                                                    tint = if (yearFilter != "Todos" || categoryFilter != "TODOS" || sortMode != "Inclusão (mais recente)") Purple else Muted
+                                                )
+                                            }
                                             DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
-                                                DropdownMenuItem(text = { Text("ORDENAR POR", color = Purple, fontWeight = FontWeight.Bold) }, onClick = {}, enabled = false)
-                                                listOf("Manual", "A–Z", "Ano (mais recente)", "Inclusão (mais recente)", "Inclusão (mais antiga)").forEach { mode -> DropdownMenuItem(text = { Text((if (sortMode == mode) "✓ " else "") + mode) }, onClick = { sortMode = mode; filterMenu = false }) }
+                                                DropdownMenuItem(text = { Text("TIPO DE CONTEÚDO", color = Purple, fontWeight = FontWeight.Bold) }, onClick = {}, enabled = false)
+                                                listOf("TODOS" to "Todos", "FILMES" to "Filmes", "SÉRIES" to "Séries").forEach { (value, label) ->
+                                                    DropdownMenuItem(
+                                                        text = { Text((if (categoryFilter == value) "✓ " else "") + label) },
+                                                        onClick = { categoryFilter = value; filterMenu = false }
+                                                    )
+                                                }
                                                 Divider()
-                                                DropdownMenuItem(text = { Text("ANO DE LANÇAMENTO", color = Purple, fontWeight = FontWeight.Bold) }, onClick = {}, enabled = false)
-                                                (listOf("Todos") + availableYears.map { it.toString() }).forEach { year -> DropdownMenuItem(text = { Text((if (yearFilter == year) "✓ " else "") + year) }, onClick = { yearFilter = year; filterMenu = false }) }
+                                                DropdownMenuItem(text = { Text("DÉCADA DE LANÇAMENTO", color = Purple, fontWeight = FontWeight.Bold) }, onClick = {}, enabled = false)
+                                                listOf("Todos", "2020–2029", "2010–2019", "2000–2009", "1990–1999", "1980–1989", "1970–1979", "1960–1969", "1950–1959", "Antes de 1950").forEach { decade ->
+                                                    DropdownMenuItem(
+                                                        text = { Text((if (yearFilter == decade) "✓ " else "") + decade) },
+                                                        onClick = { yearFilter = decade; filterMenu = false }
+                                                    )
+                                                }
+                                                Divider()
+                                                DropdownMenuItem(text = { Text("ORDENAR POR", color = Purple, fontWeight = FontWeight.Bold) }, onClick = {}, enabled = false)
+                                                listOf("A–Z", "Ano (mais recente)", "Inclusão (mais recente)", "Inclusão (mais antiga)").forEach { mode ->
+                                                    DropdownMenuItem(
+                                                        text = { Text((if (sortMode == mode) "✓ " else "") + mode) },
+                                                        onClick = { sortMode = mode; filterMenu = false }
+                                                    )
+                                                }
                                             }
                                         }
-                                        Text(if (yearFilter == "Todos") "Todos os anos" else yearFilter, color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                        Text("Filtrar", color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
                                         CineFilterChip(selected = myListViewMode == "Grade", onClick = { myListViewMode = "Grade"; prefs.edit().putString("my_list_view_mode", "Grade").apply() }, label = { Text("Grade", fontSize = 10.sp) })
                                         CineFilterChip(selected = myListViewMode == "Lista", onClick = { myListViewMode = "Lista"; prefs.edit().putString("my_list_view_mode", "Lista").apply() }, label = { Text("Lista", fontSize = 10.sp) })
                                     }
-                                    Text(if (myListViewMode == "Grade") "${visible.size} títulos • Pressione e segure um pôster para reorganizar." else "${visible.size} títulos na visualização em lista.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+                                    Text("${visible.size} títulos na Minha Lista.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
                                 }
                                 if (myListViewMode == "Grade") {
                                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
@@ -2328,66 +2344,7 @@ class MainActivity : ComponentActivity() {
                                     contentPadding = PaddingValues(bottom = 16.dp)
                                 ) {
                                     items(visible, key = { it.id }) { media ->
-                                        Box(
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .onGloballyPositioned { coordinates -> posterBounds[media.id] = coordinates.boundsInRoot() }
-                                                .graphicsLayer {
-                                                    if (draggedPosterId == media.id) {
-                                                        val center = posterBounds[media.id]?.center ?: Offset.Zero
-                                                        translationX = dragPointer.x - center.x
-                                                        translationY = dragPointer.y - center.y
-                                                        shadowElevation = 18f
-                                                    }
-                                                }
-                                                .pointerInput(media.id, sortMode) {
-                                                    if (sortMode == "Manual") {
-                                                        var lastTargetId: Long? = null
-                                                        detectDragGesturesAfterLongPress(
-                                                            onDragStart = {
-                                                                draggedPosterId = media.id
-                                                                dragOrder = visible.map { it.id }
-                                                                dragPointer = posterBounds[media.id]?.center ?: it
-                                                                lastTargetId = null
-                                                            },
-                                                            onDragEnd = {
-                                                                persistManualOrder(latestDragOrder)
-                                                                draggedPosterId = null
-                                                                dragOrder = emptyList()
-                                                                lastTargetId = null
-                                                            },
-                                                            onDragCancel = {
-                                                                draggedPosterId = null
-                                                                dragOrder = emptyList()
-                                                                lastTargetId = null
-                                                            },
-                                                            onDrag = { change, amount ->
-                                                                change.consume()
-                                                                dragPointer += amount
-                                                                val targetId = posterBounds.entries.firstOrNull { entry ->
-                                                                    entry.key != media.id &&
-                                                                        entry.key in latestVisibleIds &&
-                                                                        entry.value.contains(dragPointer)
-                                                                }?.key
-                                                                if (targetId == null) {
-                                                                    lastTargetId = null
-                                                                } else if (targetId != lastTargetId) {
-                                                                    lastTargetId = targetId
-                                                                    val currentOrder = latestDragOrder
-                                                                    val fromIndex = currentOrder.indexOf(media.id)
-                                                                    val toIndex = currentOrder.indexOf(targetId)
-                                                                    if (fromIndex >= 0 && toIndex >= 0 && fromIndex != toIndex) {
-                                                                        val updatedOrder = currentOrder.toMutableList()
-                                                                        val movingId = updatedOrder.removeAt(fromIndex)
-                                                                        updatedOrder.add(toIndex, movingId)
-                                                                        dragOrder = updatedOrder
-                                                                    }
-                                                                }
-                                                            }
-                                                        )
-                                                    }
-                                                }
-                                        ) {
+                                        Box(Modifier.fillMaxWidth()) {
                                             CompactMediaCard(media, Modifier.fillMaxWidth(), onRemove = { lifecycleScope.launch { dao.delete(media) } }) {
                                                 detailItem = TmdbResult(media.tmdbId ?: 0, media.title, media.mediaType, media.year, media.posterPath, media.overview, media.releaseDate, media.tmdbVoteAverage)
                                                 detailReturnPage = "Minha lista"
@@ -3137,6 +3094,11 @@ private fun yearMatches(year: String, period: String): Boolean {
     val current = java.time.Year.now().value
     return when (period) {
         "2020–atual" -> value in 2020..current
+        "2020–2029" -> value in 2020..2029
+        "1970–1979" -> value in 1970..1979
+        "1960–1969" -> value in 1960..1969
+        "1950–1959" -> value in 1950..1959
+        "Antes de 1950" -> value < 1950
         "2010–2019" -> value in 2010..2019
         "2000–2009" -> value in 2000..2009
         "1990–1999" -> value in 1990..1999
@@ -3305,6 +3267,7 @@ private fun RecommendationCard(item: TmdbResult, onOpen: () -> Unit) {
             }
         }
         Text(item.title, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2, minLines = 2)
+        TmdbRatingLine(item.tmdbVoteAverage)
         Text("${if (item.type == "tv") "Série" else "Filme"} • ${item.year.ifBlank { "Ano indisponível" }}", color = Muted, fontSize = 10.sp, maxLines = 1)
     }
 }
