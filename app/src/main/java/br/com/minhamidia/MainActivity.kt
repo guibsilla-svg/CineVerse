@@ -135,6 +135,12 @@ private val PurpleSecondary get() = cineSecondary(activeThemeName)
 private val TextMain get() = if (activeThemeLight) Color(0xFF211B28) else Color(0xFFF7F3FF)
 private val Muted get() = if (activeThemeLight) Color(0xFF625B6B) else Color(0xFFB7AEC6)
 private val ThemeVariant get() = if (activeThemeLight) Color(0xFFECEAF0) else Color(0xFF292039)
+private val AdaptiveContent get() = if (activeThemeLight) TextMain else AdaptiveContent
+private val AdaptiveCompleted get() = if (activeThemeLight) Color(0xFF176B45) else AdaptiveCompleted
+private fun cineImageOverlayBrush() = androidx.compose.ui.graphics.Brush.verticalGradient(
+    if (activeThemeLight) listOf(Color(0x11FFFFFF), Color(0xF5F6F7FA))
+    else listOf(Color(0x22100D17), Color(0xF5100D17))
+)
 
 
 private fun markAllSeriesEpisodesWatched(progressJson: String): String {
@@ -1184,7 +1190,7 @@ class MainActivity : ComponentActivity() {
                 "Inclusão (mais antiga)" -> visibleUnsorted.sortedBy { it.id }
                 else -> visibleUnsorted.sortedByDescending { it.id }
             }
-            MaterialTheme(colorScheme = if (lightTheme) lightColorScheme(primary = palette.third, onPrimary = Color.White, secondary = PurpleSecondary, onSecondary = TextMain, secondaryContainer = PurpleSecondary, onSecondaryContainer = TextMain, tertiary = Color(0xFF23865C), onTertiary = Color.White, background = palette.first, surface = palette.second, surfaceVariant = ThemeVariant, onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted) else darkColorScheme(primary = palette.third, onPrimary = Color.White, secondary = PurpleSecondary, onSecondary = Color.White, secondaryContainer = PurpleSecondary, onSecondaryContainer = Color.White, tertiary = Color(0xFF39C99A), onTertiary = Color(0xFF07140F), background = palette.first, surface = palette.second, surfaceVariant = ThemeVariant, onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted)) {
+            MaterialTheme(colorScheme = if (lightTheme) lightColorScheme(primary = palette.third, onPrimary = AdaptiveContent, secondary = PurpleSecondary, onSecondary = TextMain, secondaryContainer = PurpleSecondary, onSecondaryContainer = TextMain, tertiary = Color(0xFF23865C), onTertiary = AdaptiveContent, background = palette.first, surface = palette.second, surfaceVariant = ThemeVariant, onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted) else darkColorScheme(primary = palette.third, onPrimary = Color.White, secondary = PurpleSecondary, onSecondary = AdaptiveContent, secondaryContainer = PurpleSecondary, onSecondaryContainer = AdaptiveContent, tertiary = Color(0xFF39C99A), onTertiary = Color(0xFF07140F), background = palette.first, surface = palette.second, surfaceVariant = ThemeVariant, onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted)) {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = palette.first) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
                         if (page != "Minha lista" && page != "Detalhes" && (page != "Explorar" || exploreHeaderVisible) && (page != "Início" || homeScrollState.value == 0)) {
@@ -1195,6 +1201,7 @@ class MainActivity : ComponentActivity() {
                                 androidx.compose.foundation.Image(
                                     painter = painterResource(id = R.drawable.cineverse_logo_horizontal),
                                     contentDescription = "CineVerso",
+                                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Purple),
                                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                                     modifier = Modifier.width(210.dp).height(52.dp)
                                 )
@@ -1301,11 +1308,11 @@ class MainActivity : ComponentActivity() {
                                                                         modifier = Modifier.fillMaxSize(),
                                                                         contentScale = ContentScale.Crop
                                                                     )
-                                                                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0x22100D17), Color(0xF5100D17)))))
+                                                                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.cineImageOverlayBrush()))
                                                                     Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                                        Text("UNIVERSO CINEMATOGRÁFICO", color = Color(0xFFD0B2FF), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                                                                        Text("UNIVERSO CINEMATOGRÁFICO", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                                                                         Text(franchise.name, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, maxLines = 2)
-                                                                        Text("${franchise.parts.size} filmes • explorar universo  ›", color = Color.White.copy(alpha = .86f), fontSize = 11.sp)
+                                                                        Text("${franchise.parts.size} filmes • explorar universo  ›", color = AdaptiveContent.copy(alpha = .86f), fontSize = 11.sp)
                                                                     }
                                                                 }
                                                                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -2802,7 +2809,7 @@ class MainActivity : ComponentActivity() {
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Box(
-                                            Modifier.size(76.dp).background(Color(0xFF241638), RoundedCornerShape(18.dp)),
+                                            Modifier.size(76.dp).background(ThemeVariant, RoundedCornerShape(18.dp)),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text("🎡", fontSize = 42.sp)
@@ -2837,9 +2844,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                                 Box(
                                                     Modifier.fillMaxSize().background(
-                                                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                                                            listOf(Color(0x22100D17), Color(0xF5100D17))
-                                                        )
+                                                        cineImageOverlayBrush()
                                                     )
                                                 )
                                                 Column(
@@ -3117,9 +3122,9 @@ class MainActivity : ComponentActivity() {
                                             }
                                             Box(
                                                 Modifier.size(112.dp)
-                                                    .background(Color(0xFF130E1B), RoundedCornerShape(56.dp))
+                                                    .background(ThemeVariant, RoundedCornerShape(56.dp))
                                                     .padding(5.dp)
-                                                    .background(Color(0xFF302044), RoundedCornerShape(56.dp))
+                                                    .background(Panel, RoundedCornerShape(56.dp))
                                                     .clickable(enabled = !rouletteSpinning && (rouletteMode == "DISCOVER" || options.isNotEmpty())) {
                                                         startRoulette()
                                                     },
@@ -3128,6 +3133,7 @@ class MainActivity : ComponentActivity() {
                                                 androidx.compose.foundation.Image(
                                                     painter = painterResource(id = R.drawable.cineverse_logo_horizontal),
                                                     contentDescription = "Girar roleta CineVerso",
+                                                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Purple),
                                                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp).height(42.dp)
                                                 )
@@ -3315,11 +3321,11 @@ private fun CineFilterChip(
         modifier = Modifier.height(32.dp),
         label = label,
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = Color(0xFF292039),
+            containerColor = ThemeVariant,
             labelColor = TextMain,
             selectedContainerColor = Purple,
             selectedLabelColor = Color.White,
-            disabledContainerColor = Color(0xFF211A2D),
+            disabledContainerColor = Panel,
             disabledLabelColor = Muted.copy(alpha = 0.55f)
         ),
         border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Purple else PurpleSecondary)
