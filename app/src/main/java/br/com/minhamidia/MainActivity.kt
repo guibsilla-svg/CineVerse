@@ -1152,33 +1152,35 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme(primary = palette.third, onPrimary = Color.White, secondary = PurpleSecondary, onSecondary = Color.White, secondaryContainer = PurpleSecondary, onSecondaryContainer = Color.White, tertiary = Color(0xFF39C99A), onTertiary = Color(0xFF07140F), background = palette.first, surface = palette.second, surfaceVariant = Color(0xFF292039), onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted)) {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = palette.first) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-                        Box(
-                            Modifier.fillMaxWidth().height(56.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            androidx.compose.foundation.Image(
-                                painter = painterResource(id = R.drawable.cineverse_logo_horizontal),
-                                contentDescription = "CineVerso",
-                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                modifier = Modifier.width(210.dp).height(52.dp)
-                            )
-                            Text(
-                                when (page) {
-                                    "Início" -> "INÍCIO"
-                                    "Explorar" -> "EXPLORAR"
-                                    "Buscar" -> "BUSCAR"
-                                    "Minha lista" -> "MINHA LISTA"
-                                    "Detalhes" -> "DETALHES"
-                                    "Intelligence" -> "INTELLIGENCE"
-                                    "Insights" -> "CINEVERSO INSIGHTS"
-                                    "Calendário" -> "CALENDÁRIO"
-                                    "Franquias" -> "FRANQUIAS"
-                                    "Roleta" -> "ROLETA"
-                                    else -> "CONFIGURAÇÕES"
-                                },
-                                modifier = Modifier.align(Alignment.CenterEnd),
-                                color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp
-                            )
+                        if (page != "Minha lista") {
+                            Box(
+                                Modifier.fillMaxWidth().height(56.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                androidx.compose.foundation.Image(
+                                    painter = painterResource(id = R.drawable.cineverse_logo_horizontal),
+                                    contentDescription = "CineVerso",
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                    modifier = Modifier.width(210.dp).height(52.dp)
+                                )
+                                Text(
+                                    when (page) {
+                                        "Início" -> "INÍCIO"
+                                        "Explorar" -> "EXPLORAR"
+                                        "Buscar" -> "BUSCAR"
+                                        "Minha lista" -> "MINHA LISTA"
+                                        "Detalhes" -> "DETALHES"
+                                        "Intelligence" -> "INTELLIGENCE"
+                                        "Insights" -> "CINEVERSO INSIGHTS"
+                                        "Calendário" -> "CALENDÁRIO"
+                                        "Franquias" -> "FRANQUIAS"
+                                        "Roleta" -> "ROLETA"
+                                        else -> "CONFIGURAÇÕES"
+                                    },
+                                    modifier = Modifier.align(Alignment.CenterEnd),
+                                    color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp
+                                )
+                            }
                         }
                         when (page) {
                             "Explorar" -> {
@@ -2275,7 +2277,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                                     Text("Categoria:", color = Muted, fontSize = 12.sp)
-                                    listOf("FILMES", "SÉRIES").forEach { item -> CineFilterChip(selected = categoryFilter == item, onClick = { categoryFilter = item; yearFilter = "Todos" }, label = { Text(item, fontSize = 11.sp) }) }
+                                    listOf("FILMES", "SÉRIES").forEach { item -> CineFilterChip(selected = categoryFilter == item, onClick = { categoryFilter = item; yearFilter = "Todos" }, label = { Text(if (item == "FILMES") "Filmes" else "Séries", fontSize = 11.sp) }) }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                     var yearMenu by remember { mutableStateOf(false) }
@@ -2288,8 +2290,10 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
-                                    Box(Modifier.weight(1f)) {
-                                        Button(onClick = { sortMenu = true }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) { Text("Ordenar: $sortMode", fontSize = 11.sp, maxLines = 1) }
+                                    Box {
+                                        IconButton(onClick = { sortMenu = true }) {
+                                            Icon(Icons.Default.Sort, contentDescription = "Ordenar lista", tint = Muted)
+                                        }
                                         DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
                                             listOf("Manual", "A–Z", "Ano (mais recente)", "Inclusão (mais recente)", "Inclusão (mais antiga)").forEach { mode ->
                                                 DropdownMenuItem(text = { Text(mode) }, onClick = { sortMode = mode; sortMenu = false })
@@ -3268,14 +3272,26 @@ private fun ListToggleButton(inList: Boolean, onClick: () -> Unit) {
 private fun CompactMediaCard(media: MediaItem, modifier: Modifier = Modifier, onRemove: () -> Unit, onOpen: () -> Unit) {
     Column(modifier.clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         if (!media.posterPath.isNullOrBlank()) {
-            Box(Modifier.fillMaxWidth().height(150.dp)) {
-                AsyncImage(
-                    model = "https://image.tmdb.org/t/p/w342${media.posterPath}",
-                    contentDescription = media.title,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                )
-                TmdbRatingBadge(media.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
+            AsyncImage(
+                model = "https://image.tmdb.org/t/p/w342${media.posterPath}",
+                contentDescription = media.title,
+                modifier = Modifier.fillMaxWidth().height(150.dp),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+            )
+            if (media.tmdbVoteAverage > 0.0) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(start = 2.dp)
+                ) {
+                    Text("★", color = Color(0xFFFFC928), fontSize = 19.sp, lineHeight = 20.sp)
+                    Text(
+                        "%.1f".format(java.util.Locale("pt", "BR"), media.tmdbVoteAverage.coerceIn(0.0, 10.0)),
+                        color = TextMain,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
             }
         } else {
             Box(Modifier.fillMaxWidth().height(150.dp).background(Panel, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
