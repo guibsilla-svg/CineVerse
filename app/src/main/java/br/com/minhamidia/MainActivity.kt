@@ -2281,10 +2281,18 @@ class MainActivity : ComponentActivity() {
                                 if (myListHeaderVisible) {
                                     Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                         listOf(Triple("Quero assistir", "▣", statusCounts["Quero assistir"] ?: 0), Triple("Tô assistindo", "▶", statusCounts["Tô assistindo"] ?: 0), Triple("Já assisti", "✓", statusCounts["Já assisti"] ?: 0)).forEach { (statusOption, symbol, count) ->
-                                            Column(Modifier.weight(1f).background(if (filter == statusOption) Purple else Panel, RoundedCornerShape(11.dp)).clickable { lastNormalListFilter = statusOption; filter = statusOption }.padding(horizontal = 6.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                Text(symbol, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                                Text(statusOption, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                                Text(count.toString(), color = Color.White.copy(alpha = 0.8f), fontSize = 10.sp)
+                                            Column(
+                                                Modifier.weight(1f)
+                                                    .background(if (filter == statusOption) Purple else Panel, RoundedCornerShape(10.dp))
+                                                    .clickable { lastNormalListFilter = statusOption; filter = statusOption }
+                                                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                                    Text(statusOption, color = if (filter == statusOption) Color.White else Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                                    Text(symbol, color = Color.White.copy(alpha = if (filter == statusOption) 1f else 0.72f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                                Text(count.toString(), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                             }
                                         }
                                     }
