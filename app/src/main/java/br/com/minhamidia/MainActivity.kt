@@ -135,8 +135,8 @@ private val PurpleSecondary get() = cineSecondary(activeThemeName)
 private val TextMain get() = if (activeThemeLight) Color(0xFF211B28) else Color(0xFFF7F3FF)
 private val Muted get() = if (activeThemeLight) Color(0xFF625B6B) else Color(0xFFB7AEC6)
 private val ThemeVariant get() = if (activeThemeLight) Color(0xFFECEAF0) else Color(0xFF292039)
-private val AdaptiveContent get() = if (activeThemeLight) TextMain else AdaptiveContent
-private val AdaptiveCompleted get() = if (activeThemeLight) Color(0xFF176B45) else AdaptiveCompleted
+private val AdaptiveContent get() = if (activeThemeLight) TextMain else Color.White
+private val AdaptiveCompleted get() = if (activeThemeLight) Color(0xFF176B45) else Color(0xFF65D6A0)
 private fun cineImageOverlayBrush() = androidx.compose.ui.graphics.Brush.verticalGradient(
     if (activeThemeLight) listOf(Color(0x11FFFFFF), Color(0xF5F6F7FA))
     else listOf(Color(0x22100D17), Color(0xF5100D17))
