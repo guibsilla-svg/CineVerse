@@ -314,7 +314,6 @@ class MainActivity : ComponentActivity() {
             var homeOrder by remember { mutableStateOf(prefs.getString("home_order", "Padrão") ?: "Padrão") }
             var featuredTitle by remember { mutableStateOf(prefs.getString("featured_title", "") ?: "") }
             var verifiedFeaturedKey by remember { mutableStateOf("") }
-            var myListViewMode by remember { mutableStateOf(prefs.getString("my_list_view_mode", "Grade") ?: "Grade") }
             var apiKey by remember { mutableStateOf(prefs.getString("tmdb_key", "")?.takeIf { it.isNotBlank() } ?: BuildConfig.TMDB_API_KEY) }
             var query by remember { mutableStateOf("") }
             var page by remember { mutableStateOf("Início") }
@@ -475,7 +474,6 @@ class MainActivity : ComponentActivity() {
             val statisticsState = rememberLazyListState()
             val calendarState = rememberLazyListState()
             val myListGridState = rememberLazyGridState()
-            val myListListState = rememberLazyListState()
             val rouletteWheelRotation = remember { Animatable(0f) }
             val rouletteScope = rememberCoroutineScope()
             var editingSeries by remember { mutableStateOf<MediaItem?>(null) }
@@ -1117,11 +1115,8 @@ class MainActivity : ComponentActivity() {
                 "Tô assistindo" to all.count { it.mediaType == "tv" && it.status == "WATCHING" },
                 "Já assisti" to all.count { it.mediaType == "tv" && it.status == "WATCHED" }
             )
-            val myListHeaderVisible = if (myListViewMode == "Grade") {
+            val myListHeaderVisible =
                 myListGridState.firstVisibleItemIndex == 0 && myListGridState.firstVisibleItemScrollOffset == 0
-            } else {
-                myListListState.firstVisibleItemIndex == 0 && myListListState.firstVisibleItemScrollOffset == 0
-            }
             val availableListDecades = all.mapNotNull { it.year.toIntOrNull()?.takeIf { year -> year > 0 } }
                 .map { (it / 10) * 10 }.distinct().sortedDescending()
             val listDecadeOptions = listOf("Todos") + availableListDecades.map { decade -> "$decade–${decade + 9}" }
@@ -2358,12 +2353,10 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                         Text("Filtrar", color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                                        CineFilterChip(selected = myListViewMode == "Grade", onClick = { myListViewMode = "Grade"; prefs.edit().putString("my_list_view_mode", "Grade").apply() }, label = { Text("Grade", fontSize = 9.sp) })
-                                        CineFilterChip(selected = myListViewMode == "Lista", onClick = { myListViewMode = "Lista"; prefs.edit().putString("my_list_view_mode", "Lista").apply() }, label = { Text("Lista", fontSize = 9.sp) })
                                     }
                                     Text("${visible.size} títulos na Minha Lista.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
                                 }
-                                if (myListViewMode == "Grade") {
+
                                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                                     columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
                                     state = myListGridState,
@@ -2417,60 +2410,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
-                                } else {
-                                    LazyColumn(
-                                        state = myListListState,
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(9.dp),
-                                        contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = 22.dp)
-                                    ) {
-                                        items(visible, key = { it.id }) { media ->
-                                            Row(
-                                                Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).padding(10.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                            ) {
-                                                Box(Modifier.width(66.dp).height(96.dp)) {
-                                                    AsyncImage(
-                                                        model = media.posterPath?.let { "https://image.tmdb.org/t/p/w342$it" },
-                                                        contentDescription = media.title,
-                                                        modifier = Modifier.fillMaxSize(),
-                                                        contentScale = ContentScale.Crop
-                                                    )
-                                                }
-                                                Column(
-                                                    Modifier.weight(1f).clickable {
-                                                        detailItem = TmdbResult(media.tmdbId ?: 0, media.title, media.mediaType, media.year, media.posterPath, media.overview, media.releaseDate, media.tmdbVoteAverage)
-                                                        detailReturnPage = "Minha lista"
-                                                        detailSeasons = media.seasonProgress.ifBlank { "[]" }
-                                                        navigateTo("Detalhes")
-                                                        if (media.mediaType == "tv" && apiKey.isNotBlank()) lifecycleScope.launch {
-                                                            detailLoading = true
-                                                            val imported = runCatchingCancellable { TmdbClient.seriesSeasons(media.tmdbId ?: 0, apiKey) }.getOrDefault("[]")
-                                                            detailSeasons = mergeSavedSeasonProgress(imported, media.seasonProgress)
-                                                            detailLoading = false
-                                                        }
-                                                    },
-                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                                ) {
-                                                    Text(media.title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2, minLines = 2)
-                                                     TmdbRatingLine(media.tmdbVoteAverage)
-                                                    Text("${if (media.mediaType == "tv") "Série" else "Filme"} • ${media.year}", color = Muted, fontSize = 10.sp, maxLines = 1)
-                                                    Text(
-                                                        when (media.status) { "WATCHED" -> "✓ JÁ ASSISTI"; "WATCHING" -> "TÔ ASSISTINDO"; else -> "QUERO ASSISTIR" },
-                                                        color = Purple, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold
-                                                    )
-                                                    if (media.personalRating > 0) Text("SUA NOTA • ${media.personalRating}/10", color = Purple, fontSize = 9.sp)
-                                                }
-                                                Button(
-                                                    onClick = { lifecycleScope.launch { dao.delete(media) } },
-                                                    modifier = Modifier.height(36.dp),
-                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                                                ) { Text("Remover", fontSize = 9.sp, maxLines = 1) }
-                                            }
-                                        }
-                                    }
-                                }
+                                
                                 }
                             }
                             "Franquias" -> {
@@ -2803,7 +2743,7 @@ class MainActivity : ComponentActivity() {
                                     if (personalizedPicks.isNotEmpty()) {
                                         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                             items(personalizedPicks, key = { "home-personal-${it.item.type}-${it.item.id}" }) { recommendation ->
-                                                RecommendationCard(recommendation.item) { openHomeTitle(recommendation.item) }
+                                                RecommendationCard(recommendation.item, all.firstOrNull { it.tmdbId == recommendation.item.id && it.mediaType == recommendation.item.type }) { openHomeTitle(recommendation.item) }
                                             }
                                         }
                                     } else if (intelligenceLoading) {
@@ -2824,7 +2764,7 @@ class MainActivity : ComponentActivity() {
                                     if (unexpectedPicks.isNotEmpty()) {
                                         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                             items(unexpectedPicks, key = { "home-unexpected-${it.item.type}-${it.item.id}" }) { recommendation ->
-                                                RecommendationCard(recommendation.item) { openHomeTitle(recommendation.item) }
+                                                RecommendationCard(recommendation.item, all.firstOrNull { it.tmdbId == recommendation.item.id && it.mediaType == recommendation.item.type }) { openHomeTitle(recommendation.item) }
                                             }
                                         }
                                     } else {
@@ -2838,7 +2778,7 @@ class MainActivity : ComponentActivity() {
                                         if (fallbackDiscoveries.isNotEmpty()) {
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                                 items(fallbackDiscoveries, key = { "home-discovery-${it.type}-${it.id}" }) { item ->
-                                                    RecommendationCard(item) { openHomeTitle(item) }
+                                                    RecommendationCard(item, all.firstOrNull { it.tmdbId == item.id && it.mediaType == item.type }) { openHomeTitle(item) }
                                                 }
                                             }
                                         } else if (intelligenceLoading) {
@@ -3183,37 +3123,49 @@ private fun TmdbRatingLine(value: Double, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ExploreMediaCard(item: TmdbResult, savedMedia: MediaItem?, modifier: Modifier = Modifier, onOpen: () -> Unit) {
-    Column(modifier.clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+private fun CinematicCatalogCard(item: TmdbResult, savedMedia: MediaItem?, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+    Column(modifier.clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!item.posterPath.isNullOrBlank()) {
-            Box(Modifier.fillMaxWidth().height(150.dp)) {
-                AsyncImage(
-                    model = "https://image.tmdb.org/t/p/w342" + item.posterPath,
-                    contentDescription = item.title,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-            }
+            AsyncImage(
+                model = "https://image.tmdb.org/t/p/w342${item.posterPath}",
+                contentDescription = item.title,
+                modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(9.dp)),
+                contentScale = ContentScale.Crop
+            )
         } else {
-            Box(Modifier.fillMaxWidth().height(150.dp).background(Panel, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(Panel, RoundedCornerShape(9.dp)),
+                contentAlignment = Alignment.Center
+            ) {
                 Text("CineVerso", color = Purple, fontSize = 11.sp)
             }
         }
-        Text(item.title, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2, minLines = 2)
-         TmdbRatingLine(item.tmdbVoteAverage)
+        Box(Modifier.fillMaxWidth().height(18.dp).padding(start = 1.dp), contentAlignment = Alignment.CenterStart) {
+            TmdbRatingLine(item.tmdbVoteAverage)
+        }
+        Text(item.title, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2, minLines = 2, lineHeight = 15.sp)
         Text(item.year.ifBlank { "Ano indisponível" }, color = Muted, fontSize = 10.sp, maxLines = 1)
-        if (savedMedia != null) {
-            val label = when (savedMedia.status) {
-                "WATCHED" -> "JÁ ASSISTI"
-                "WATCHING" -> "TÔ ASSISTINDO"
-                else -> "QUERO ASSISTIR"
-            }
-            Text(label, color = Purple, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-            if (item.type == "tv" && savedMedia.totalEpisodes > 0) {
-                Text("${savedMedia.watchedEpisodes}/${savedMedia.totalEpisodes} episódios", color = Muted, fontSize = 9.sp, maxLines = 1)
+        Box(Modifier.fillMaxWidth().height(27.dp), contentAlignment = Alignment.CenterStart) {
+            if (savedMedia != null && savedMedia.personalRating > 0) {
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    Text("SUA NOTA", color = Color(0xFFC58BFF), fontSize = 7.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, lineHeight = 9.sp)
+                    Text("${savedMedia.personalRating}/10", color = Color(0xFFD5A5FF), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 15.sp)
+                }
+            } else if (savedMedia != null) {
+                val label = when (savedMedia.status) {
+                    "WATCHED" -> "JÁ ASSISTI"
+                    "WATCHING" -> "TÔ ASSISTINDO"
+                    else -> "QUERO ASSISTIR"
+                }
+                Text(label, color = Purple, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
             }
         }
     }
+}
+
+@Composable
+private fun ExploreMediaCard(item: TmdbResult, savedMedia: MediaItem?, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+    CinematicCatalogCard(item, savedMedia, modifier, onOpen)
 }
 @Composable
 private fun CineFilterChip(
@@ -3238,21 +3190,6 @@ private fun CineFilterChip(
         ),
         border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Purple else PurpleSecondary)
     )
-}
-
-@Composable
-private fun ListToggleButton(inList: Boolean, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(32.dp),
-        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (inList) PurpleSecondary else Purple,
-            contentColor = Color.White
-        )
-    ) {
-        Text(if (inList) "NA MINHA LISTA" else "+ MINHA LISTA", fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-    }
 }
 
 @Composable
@@ -3299,9 +3236,12 @@ private fun CompactMediaCard(media: MediaItem, modifier: Modifier = Modifier, on
             lineHeight = 15.sp
         )
         Text(media.year.ifBlank { "Ano indisponível" }, color = Muted, fontSize = 10.sp, maxLines = 1)
-        Box(Modifier.fillMaxWidth().height(15.dp)) {
+        Box(Modifier.fillMaxWidth().height(27.dp), contentAlignment = Alignment.CenterStart) {
             if (media.personalRating > 0) {
-                Text("SUA NOTA • ${media.personalRating}/10", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    Text("SUA NOTA", color = Color(0xFFC58BFF), fontSize = 7.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp, lineHeight = 9.sp)
+                    Text("${media.personalRating}/10", color = Color(0xFFD5A5FF), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 15.sp)
+                }
             }
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
@@ -3325,21 +3265,8 @@ private fun CompactMediaCard(media: MediaItem, modifier: Modifier = Modifier, on
     }
 }
 @Composable
-private fun RecommendationCard(item: TmdbResult, onOpen: () -> Unit) {
-    Column(Modifier.width(116.dp).clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        if (!item.posterPath.isNullOrBlank()) {
-            Box(Modifier.fillMaxWidth().height(166.dp)) {
-                AsyncImage(model = "https://image.tmdb.org/t/p/w342" + item.posterPath, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            }
-        } else {
-            Box(Modifier.fillMaxWidth().height(166.dp).background(Panel, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                Text("CineVerso", color = Purple, fontSize = 12.sp)
-            }
-        }
-        Text(item.title, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2, minLines = 2)
-        TmdbRatingLine(item.tmdbVoteAverage)
-        Text("${if (item.type == "tv") "Série" else "Filme"} • ${item.year.ifBlank { "Ano indisponível" }}", color = Muted, fontSize = 10.sp, maxLines = 1)
-    }
+private fun RecommendationCard(item: TmdbResult, savedMedia: MediaItem?, onOpen: () -> Unit) {
+    CinematicCatalogCard(item, savedMedia, Modifier.width(116.dp), onOpen)
 }
 
 @Composable
