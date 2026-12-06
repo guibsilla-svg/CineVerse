@@ -2290,7 +2290,7 @@ class MainActivity : ComponentActivity() {
                                     Row(
                                         Modifier.fillMaxWidth().padding(top = 4.dp),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.Stretch
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         listOf(
                                             Triple("Quero assistir", "▣", statusCounts["Quero assistir"] ?: 0),
