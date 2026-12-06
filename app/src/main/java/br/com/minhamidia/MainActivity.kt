@@ -16,6 +16,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -2266,43 +2267,48 @@ class MainActivity : ComponentActivity() {
                                     }
                                 } else {
                                 if (myListHeaderVisible) {
-                                    Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         listOf(Triple("Quero assistir", "▣", statusCounts["Quero assistir"] ?: 0), Triple("Tô assistindo", "▶", statusCounts["Tô assistindo"] ?: 0), Triple("Já assisti", "✓", statusCounts["Já assisti"] ?: 0)).forEach { (statusOption, symbol, count) ->
+                                            val selectedStatusColor by animateColorAsState(
+                                                targetValue = if (filter == statusOption) Purple else Panel,
+                                                animationSpec = tween(180),
+                                                label = "status-card"
+                                            )
+                                            val selected = filter == statusOption
                                             Column(
                                                 Modifier.weight(1f)
-                                                    .background(if (filter == statusOption) Purple else Panel, RoundedCornerShape(10.dp))
+                                                    .background(selectedStatusColor, RoundedCornerShape(10.dp))
                                                     .clickable { lastNormalListFilter = statusOption; filter = statusOption }
-                                                    .padding(horizontal = 8.dp, vertical = 7.dp),
-                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                                    .padding(horizontal = 7.dp, vertical = 5.dp),
+                                                verticalArrangement = Arrangement.spacedBy(1.dp)
                                             ) {
                                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Text(statusOption, color = if (filter == statusOption) Color.White else Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                                    Text(statusOption, color = if (selected) Color.White else Muted, fontSize = 8.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                                     if (statusOption == "Quero assistir") {
-                                                        Icon(Icons.Filled.Bookmark, contentDescription = "Quero assistir", tint = Color.White.copy(alpha = if (filter == statusOption) 1f else 0.72f), modifier = Modifier.size(14.dp))
+                                                        Icon(Icons.Filled.Bookmark, contentDescription = "Quero assistir", tint = Color.White.copy(alpha = if (selected) 1f else 0.72f), modifier = Modifier.size(13.dp))
                                                     } else {
-                                                        Text(symbol, color = Color.White.copy(alpha = if (filter == statusOption) 1f else 0.72f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                        Text(symbol, color = Color.White.copy(alpha = if (selected) 1f else 0.72f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                                     }
                                                 }
-                                                Text(count.toString(), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                                Text(count.toString(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, lineHeight = 18.sp)
                                                 Text(
                                                     "${statusMovieCounts[statusOption] ?: 0} filmes • ${statusSeriesCounts[statusOption] ?: 0} séries",
-                                                    color = Color.White.copy(alpha = if (filter == statusOption) 0.88f else 0.62f),
-                                                    fontSize = 8.sp,
+                                                    color = Color.White.copy(alpha = if (selected) 0.88f else 0.62f),
+                                                    fontSize = 7.5.sp,
                                                     maxLines = 1
                                                 )
                                             }
                                         }
                                     }
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         var filterMenu by remember { mutableStateOf(false) }
-                                        Box {
-                                            IconButton(onClick = { filterMenu = true }) {
-                                                Icon(
-                                                    Icons.Filled.FilterList,
-                                                    contentDescription = "Filtrar Minha Lista",
-                                                    tint = if (yearFilter != "Todos" || categoryFilter != "TODOS" || sortMode != "Inclusão (mais recente)") Purple else Muted
-                                                )
-                                            }
+                                        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Filled.FilterList,
+                                                contentDescription = "Filtrar Minha Lista",
+                                                tint = if (yearFilter != "Todos" || categoryFilter != "TODOS" || sortMode != "Inclusão (mais recente)") Purple else Muted,
+                                                modifier = Modifier.size(20.dp).clickable { filterMenu = true }
+                                            )
                                             DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
                                                 DropdownMenuItem(text = { Text("TIPO DE CONTEÚDO", color = Purple, fontWeight = FontWeight.Bold) }, onClick = {}, enabled = false)
                                                 listOf("TODOS" to "Todos", "FILMES" to "Filmes", "SÉRIES" to "Séries").forEach { (value, label) ->
@@ -2330,8 +2336,8 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                         Text("Filtrar", color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                                        CineFilterChip(selected = myListViewMode == "Grade", onClick = { myListViewMode = "Grade"; prefs.edit().putString("my_list_view_mode", "Grade").apply() }, label = { Text("Grade", fontSize = 10.sp) })
-                                        CineFilterChip(selected = myListViewMode == "Lista", onClick = { myListViewMode = "Lista"; prefs.edit().putString("my_list_view_mode", "Lista").apply() }, label = { Text("Lista", fontSize = 10.sp) })
+                                        CineFilterChip(selected = myListViewMode == "Grade", onClick = { myListViewMode = "Grade"; prefs.edit().putString("my_list_view_mode", "Grade").apply() }, label = { Text("Grade", fontSize = 9.sp) })
+                                        CineFilterChip(selected = myListViewMode == "Lista", onClick = { myListViewMode = "Lista"; prefs.edit().putString("my_list_view_mode", "Lista").apply() }, label = { Text("Lista", fontSize = 9.sp) })
                                     }
                                     Text("${visible.size} títulos na Minha Lista.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
                                 }
@@ -2340,9 +2346,9 @@ class MainActivity : ComponentActivity() {
                                     columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
                                     state = myListGridState,
                                     modifier = Modifier.weight(1f),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    contentPadding = PaddingValues(bottom = 12.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(11.dp),
+                                    verticalArrangement = Arrangement.spacedBy(9.dp),
+                                    contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = 22.dp)
                                 ) {
                                     items(visible, key = { it.id }) { media ->
                                         Box(Modifier.fillMaxWidth()) {
@@ -2393,8 +2399,8 @@ class MainActivity : ComponentActivity() {
                                     LazyColumn(
                                         state = myListListState,
                                         modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                        contentPadding = PaddingValues(bottom = 16.dp)
+                                        verticalArrangement = Arrangement.spacedBy(9.dp),
+                                        contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = 22.dp)
                                     ) {
                                         items(visible, key = { it.id }) { media ->
                                             Row(
@@ -2833,6 +2839,13 @@ class MainActivity : ComponentActivity() {
                                 NavigationBarItem(
                                     selected = page == destination,
                                     onClick = { navigateTo(destination) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = Purple,
+                                        selectedTextColor = TextMain,
+                                        indicatorColor = Purple.copy(alpha = 0.18f),
+                                        unselectedIconColor = Muted,
+                                        unselectedTextColor = Muted
+                                    ),
                                     icon = {
                                         Text(
                                             when (destination) {
@@ -2851,6 +2864,13 @@ class MainActivity : ComponentActivity() {
                             NavigationBarItem(
                                 selected = page == "Config.",
                                 onClick = { navigateTo("Config.") },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Purple,
+                                    selectedTextColor = TextMain,
+                                    indicatorColor = Purple.copy(alpha = 0.18f),
+                                    unselectedIconColor = Muted,
+                                    unselectedTextColor = Muted
+                                ),
                                 icon = { Icon(Icons.Default.Settings, contentDescription = "Configurações", tint = if (page == "Config.") Purple else Muted) },
                                 label = { Text("Configurações", fontSize = 9.sp, maxLines = 1) },
                                 alwaysShowLabel = true
