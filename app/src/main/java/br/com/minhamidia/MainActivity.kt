@@ -97,14 +97,31 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private var activeThemeName = "Uva"
-private fun cinePalette(name: String): Triple<Color, Color, Color> = when (name) {
-    "Safira" -> Triple(Color(0xFF080D18), Color(0xFF121D32), Color(0xFF55A5FF))
-    "Rubi" -> Triple(Color(0xFF10090C), Color(0xFF211116), Color(0xFFD34B68))
-    "Esmeralda" -> Triple(Color(0xFF080F0D), Color(0xFF14221C), Color(0xFF52C795))
-    "Âmbar" -> Triple(Color(0xFF0B0A08), Color(0xFF1D1912), Color(0xFFE5BC68))
-    else -> Triple(Color(0xFF0B0910), Color(0xFF191321), Color(0xFF7839B5))
+private var activeThemeLight = false
+private fun cinePalette(name: String, light: Boolean = activeThemeLight): Triple<Color, Color, Color> {
+    val accent = when (name) {
+        "Safira" -> Color(0xFF2876C9)
+        "Rubi" -> Color(0xFFB83250)
+        "Esmeralda" -> Color(0xFF23865C)
+        "Âmbar" -> Color(0xFF9A6A12)
+        else -> Color(0xFF7839B5)
+    }
+    if (light) return Triple(Color(0xFFF6F7FA), Color(0xFFFFFFFF), accent)
+    return when (name) {
+        "Safira" -> Triple(Color(0xFF080D18), Color(0xFF121D32), Color(0xFF55A5FF))
+        "Rubi" -> Triple(Color(0xFF10090C), Color(0xFF211116), Color(0xFFD34B68))
+        "Esmeralda" -> Triple(Color(0xFF080F0D), Color(0xFF14221C), Color(0xFF52C795))
+        "Âmbar" -> Triple(Color(0xFF0B0A08), Color(0xFF1D1912), Color(0xFFE5BC68))
+        else -> Triple(Color(0xFF0B0910), Color(0xFF191321), Color(0xFF7839B5))
+    }
 }
-private fun cineSecondary(name: String): Color = when (name) {
+private fun cineSecondary(name: String): Color = if (activeThemeLight) when (name) {
+    "Safira" -> Color(0xFFDCEBFA)
+    "Rubi" -> Color(0xFFF7E1E6)
+    "Esmeralda" -> Color(0xFFDDF2E8)
+    "Âmbar" -> Color(0xFFF5ECD8)
+    else -> Color(0xFFEDE2F7)
+} else when (name) {
     "Safira" -> Color(0xFF203D69)
     "Rubi" -> Color(0xFF542033)
     "Esmeralda" -> Color(0xFF20533E)
@@ -115,8 +132,9 @@ private val Night get() = cinePalette(activeThemeName).first
 private val Panel get() = cinePalette(activeThemeName).second
 private val Purple get() = cinePalette(activeThemeName).third
 private val PurpleSecondary get() = cineSecondary(activeThemeName)
-private val TextMain = Color(0xFFF7F3FF)
-private val Muted = Color(0xFFB7AEC6)
+private val TextMain get() = if (activeThemeLight) Color(0xFF211B28) else Color(0xFFF7F3FF)
+private val Muted get() = if (activeThemeLight) Color(0xFF625B6B) else Color(0xFFB7AEC6)
+private val ThemeVariant get() = if (activeThemeLight) Color(0xFFECEAF0) else Color(0xFF292039)
 
 
 private fun markAllSeriesEpisodesWatched(progressJson: String): String {
@@ -278,7 +296,10 @@ class MainActivity : ComponentActivity() {
             .build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork("cineverse_episode_alerts", ExistingPeriodicWorkPolicy.KEEP, alertWork)
         setContent {
-            val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+            var notificationFeedback by remember { mutableStateOf("") }
+            val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                notificationFeedback = if (granted) "Permissão do Android concedida. O CineVerso pode enviar notificações." else "Permissão negada. Ative as notificações do CineVerso nas configurações do Android."
+            }
             LaunchedEffect(Unit) {
                 val release = withContext(Dispatchers.IO) {
                     runCatchingCancellable {
@@ -320,8 +341,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
             var themeName by remember { mutableStateOf(prefs.getString("cine_theme", "Uva") ?: "Uva") }
+            var lightTheme by remember { mutableStateOf(prefs.getBoolean("cine_theme_light", false)) }
             activeThemeName = themeName
-            val palette = cinePalette(themeName)
+            activeThemeLight = lightTheme
+            val palette = cinePalette(themeName, lightTheme)
             var homeOrder by remember { mutableStateOf(prefs.getString("home_order", "Padrão") ?: "Padrão") }
             var featuredTitle by remember { mutableStateOf(prefs.getString("featured_title", "") ?: "") }
             var verifiedFeaturedKey by remember { mutableStateOf("") }
@@ -1161,7 +1184,7 @@ class MainActivity : ComponentActivity() {
                 "Inclusão (mais antiga)" -> visibleUnsorted.sortedBy { it.id }
                 else -> visibleUnsorted.sortedByDescending { it.id }
             }
-            MaterialTheme(colorScheme = darkColorScheme(primary = palette.third, onPrimary = Color.White, secondary = PurpleSecondary, onSecondary = Color.White, secondaryContainer = PurpleSecondary, onSecondaryContainer = Color.White, tertiary = Color(0xFF39C99A), onTertiary = Color(0xFF07140F), background = palette.first, surface = palette.second, surfaceVariant = Color(0xFF292039), onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted)) {
+            MaterialTheme(colorScheme = if (lightTheme) lightColorScheme(primary = palette.third, onPrimary = Color.White, secondary = PurpleSecondary, onSecondary = TextMain, secondaryContainer = PurpleSecondary, onSecondaryContainer = TextMain, tertiary = Color(0xFF23865C), onTertiary = Color.White, background = palette.first, surface = palette.second, surfaceVariant = ThemeVariant, onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted) else darkColorScheme(primary = palette.third, onPrimary = Color.White, secondary = PurpleSecondary, onSecondary = Color.White, secondaryContainer = PurpleSecondary, onSecondaryContainer = Color.White, tertiary = Color(0xFF39C99A), onTertiary = Color(0xFF07140F), background = palette.first, surface = palette.second, surfaceVariant = ThemeVariant, onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted)) {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = palette.first) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
                         if (page != "Minha lista" && page != "Detalhes" && (page != "Explorar" || exploreHeaderVisible) && (page != "Início" || homeScrollState.value == 0)) {
@@ -2635,12 +2658,12 @@ class MainActivity : ComponentActivity() {
                                 Text("ESTREIAS DE FILMES", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
-                                        onClick = { movieAlertsEnabled = true; prefs.edit().putBoolean("movie_release_alerts_enabled", true).apply() },
+                                        onClick = { movieAlertsEnabled = true; prefs.edit().putBoolean("movie_release_alerts_enabled", true).apply(); notificationFeedback = "Alertas de estreias de filmes ativados neste aparelho." },
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.buttonColors(containerColor = if (movieAlertsEnabled) Color(0xFF238653) else palette.second, contentColor = Color.White)
                                     ) { Text("Ativar") }
                                     Button(
-                                        onClick = { movieAlertsEnabled = false; prefs.edit().putBoolean("movie_release_alerts_enabled", false).apply() },
+                                        onClick = { movieAlertsEnabled = false; prefs.edit().putBoolean("movie_release_alerts_enabled", false).apply(); notificationFeedback = "Alertas de estreias de filmes desativados." },
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.buttonColors(containerColor = if (!movieAlertsEnabled) Color(0xFFB43B4B) else palette.second, contentColor = Color.White)
                                     ) { Text("Desativar") }
@@ -2648,32 +2671,80 @@ class MainActivity : ComponentActivity() {
                                 Text("NOVOS EPISÓDIOS", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
-                                        onClick = { episodeAlertsEnabled = true; prefs.edit().putBoolean("episode_alerts_enabled", true).apply() },
+                                        onClick = { episodeAlertsEnabled = true; prefs.edit().putBoolean("episode_alerts_enabled", true).apply(); notificationFeedback = "Alertas de novos episódios ativados para as séries em Tô assistindo." },
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.buttonColors(containerColor = if (episodeAlertsEnabled) Color(0xFF238653) else palette.second, contentColor = Color.White)
                                     ) { Text("Ativar") }
                                     Button(
-                                        onClick = { episodeAlertsEnabled = false; prefs.edit().putBoolean("episode_alerts_enabled", false).apply() },
+                                        onClick = { episodeAlertsEnabled = false; prefs.edit().putBoolean("episode_alerts_enabled", false).apply(); notificationFeedback = "Alertas de novos episódios desativados." },
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.buttonColors(containerColor = if (!episodeAlertsEnabled) Color(0xFFB43B4B) else palette.second, contentColor = Color.White)
                                     ) { Text("Desativar") }
                                 }
                                 Button(
-                                    onClick = { if (android.os.Build.VERSION.SDK_INT >= 33) notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) },
+                                    onClick = {
+                                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                            if (androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                                notificationFeedback = "Permissão do Android já concedida. As notificações do CineVerso estão autorizadas."
+                                            } else notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            val enabled = androidx.core.app.NotificationManagerCompat.from(this@MainActivity).areNotificationsEnabled()
+                                            notificationFeedback = if (enabled) "Notificações permitidas pelo Android neste aparelho." else "Notificações bloqueadas. Abrindo as configurações do aplicativo."
+                                            if (!enabled) startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                                        }
+                                    },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("Permitir notificações no Android") }
                                 Button(
                                     onClick = {
+                                        val workManager = WorkManager.getInstance(this@MainActivity)
                                         val request = OneTimeWorkRequestBuilder<EpisodeAlertWorker>()
                                             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                                             .build()
-                                        WorkManager.getInstance(this@MainActivity).enqueue(request)
+                                        notificationFeedback = "Verificação iniciada. Aguarde a consulta ao TMDB."
+                                        workManager.enqueue(request)
+                                        lifecycleScope.launch {
+                                            try {
+                                                val info = withContext(Dispatchers.IO) {
+                                                    var latest: androidx.work.WorkInfo? = null
+                                                    repeat(240) {
+                                                        latest = workManager.getWorkInfoById(request.id).get()
+                                                        if (latest?.state?.isFinished == true) return@withContext latest
+                                                        kotlinx.coroutines.delay(500)
+                                                    }
+                                                    latest
+                                                }
+                                                notificationFeedback = info?.outputData?.getString("message") ?: if (info?.state == androidx.work.WorkInfo.State.SUCCEEDED) "Verificação concluída." else "A verificação ainda não terminou. Confira a conexão e tente novamente."
+                                            } catch (_: Exception) {
+                                                notificationFeedback = "Não foi possível obter o resultado da verificação. Tente novamente."
+                                            }
+                                        }
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("Verificar alertas agora") }
+                                if (notificationFeedback.isNotBlank()) Text(notificationFeedback, color = Muted, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                                 Divider(color = Muted.copy(alpha = .25f))
                                 Text("TEMAS", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Text("Personalize as cores do CineVerso. A escolha fica salva neste aparelho.", color = Muted, fontSize = 12.sp)
+                                Text("APARÊNCIA", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("Escuro", "Claro").forEach { mode ->
+                                        val selected = (mode == "Claro") == lightTheme
+                                        androidx.compose.material3.OutlinedButton(
+                                            onClick = {
+                                                lightTheme = mode == "Claro"
+                                                activeThemeLight = lightTheme
+                                                prefs.edit().putBoolean("cine_theme_light", lightTheme).apply()
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            colors = ButtonDefaults.outlinedButtonColors(
+                                                containerColor = if (selected) palette.third else Color.Transparent,
+                                                contentColor = if (selected) Color.White else TextMain
+                                            ),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) palette.third else Muted.copy(alpha = .45f))
+                                        ) { Text(mode) }
+                                    }
+                                }
                                 listOf("Uva", "Safira", "Rubi", "Esmeralda", "Âmbar").forEach { option ->
                                     Row(
                                         Modifier.fillMaxWidth()

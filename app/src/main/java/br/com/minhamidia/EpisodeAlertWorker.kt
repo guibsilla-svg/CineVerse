@@ -11,6 +11,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import br.com.minhamidia.data.AppDatabase
 import br.com.minhamidia.data.TmdbClient
 import kotlinx.coroutines.CancellationException
@@ -23,15 +24,18 @@ class EpisodeAlertWorker(context: Context, params: WorkerParameters) : Coroutine
         val prefs = applicationContext.getSharedPreferences("cineverse_settings", Context.MODE_PRIVATE)
         val episodeAlertsEnabled = prefs.getBoolean("episode_alerts_enabled", true)
         val movieAlertsEnabled = prefs.getBoolean("movie_release_alerts_enabled", true)
-        if (!episodeAlertsEnabled && !movieAlertsEnabled) return@withContext Result.success()
+        if (!episodeAlertsEnabled && !movieAlertsEnabled) return@withContext Result.success(workDataOf("message" to "Nenhum alerta está ativado. Ative filmes ou episódios para iniciar o acompanhamento."))
 
         val credential = prefs.getString("tmdb_key", null)?.takeIf { it.isNotBlank() }
             ?: BuildConfig.TMDB_API_KEY
-        if (credential.isBlank()) return@withContext Result.success()
+        if (credential.isBlank()) return@withContext Result.success(workDataOf("message" to "Configure uma chave TMDB nas configurações para consultar estreias e episódios."))
 
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return@withContext Result.success()
+        ) return@withContext Result.success(workDataOf("message" to "Permissão de notificações negada pelo Android. Autorize o CineVerso nas configurações do aparelho."))
+        if (!NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()) {
+            return@withContext Result.success(workDataOf("message" to "As notificações do CineVerso estão bloqueadas nas configurações do Android. Autorize o aplicativo e tente novamente."))
+        }
 
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = "cineverse_episodes"
@@ -43,8 +47,12 @@ class EpisodeAlertWorker(context: Context, params: WorkerParameters) : Coroutine
 
         return@withContext try {
             val today = LocalDate.now()
+            var showsChecked = 0
+            var moviesChecked = 0
+            var notificationsSent = 0
             if (episodeAlertsEnabled) {
                 val tracked = AppDatabase.get(applicationContext).mediaDao().getTrackedShows()
+                showsChecked = tracked.size
                 for (show in tracked) {
                     val tmdbId = show.tmdbId ?: continue
                     val next = TmdbClient.nextEpisodeInfo(tmdbId, credential).optJSONObject("next_episode_to_air") ?: continue
@@ -69,12 +77,14 @@ class EpisodeAlertWorker(context: Context, params: WorkerParameters) : Coroutine
                         .setAutoCancel(true)
                         .build()
                     NotificationManagerCompat.from(applicationContext).notify(tmdbId, notification)
+                    notificationsSent++
                     prefs.edit().putBoolean(episodeKey, true).apply()
                 }
             }
 
             if (movieAlertsEnabled) {
                 val movies = AppDatabase.get(applicationContext).mediaDao().getWatchlistMovies()
+                moviesChecked = movies.size
                 val targetDate = today.plusDays(15)
                 for (movie in movies) {
                     val tmdbId = movie.tmdbId ?: continue
@@ -97,14 +107,20 @@ class EpisodeAlertWorker(context: Context, params: WorkerParameters) : Coroutine
                         .setAutoCancel(true)
                         .build()
                     NotificationManagerCompat.from(applicationContext).notify(tmdbId + 100000000, notification)
+                    notificationsSent++
                     prefs.edit().putBoolean(releaseKey, true).apply()
                 }
             }
-            Result.success()
+            val message = if (notificationsSent > 0) {
+                "Verificação concluída: " + notificationsSent + " notificação(ões) enviada(s). Séries acompanhadas: " + showsChecked + "; filmes na lista: " + moviesChecked + "."
+            } else {
+                "Verificação concluída. Nenhum episódio previsto para os próximos 2 dias ou estreia brasileira exatamente daqui a 15 dias foi encontrado. Séries consultadas: " + showsChecked + "; filmes consultados: " + moviesChecked + "."
+            }
+            Result.success(workDataOf("message" to message))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: SecurityException) {
-            Result.success()
+            Result.success(workDataOf("message" to "O Android bloqueou o envio das notificações. Confira as permissões do aplicativo."))
         } catch (_: Exception) {
             Result.retry()
         }
