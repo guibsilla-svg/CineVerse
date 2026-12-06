@@ -2305,7 +2305,7 @@ class MainActivity : ComponentActivity() {
                                             val selected = filter == statusOption
                                             Column(
                                                 Modifier.weight(1f)
-                                                    .height(88.dp)
+                                                    .height(94.dp)
                                                     .background(selectedStatusColor, RoundedCornerShape(10.dp))
                                                     .clickable { lastNormalListFilter = statusOption; filter = statusOption }
                                                     .padding(horizontal = 3.dp, vertical = 7.dp),
@@ -2319,7 +2319,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                                 Text(
                                                     when (statusOption) {
-                                                        "Quero assistir" -> "Quero"
+                                                        "Quero assistir" -> "Quero assistir"
                                                         "Tô assistindo" -> "Assistindo"
                                                         else -> "Assistidos"
                                                     },
@@ -2332,14 +2332,16 @@ class MainActivity : ComponentActivity() {
                                                 Text(
                                                     "${statusMovieCounts[statusOption] ?: 0} filmes · ${statusSeriesCounts[statusOption] ?: 0} séries",
                                                     color = Color.White.copy(alpha = if (selected) 0.88f else 0.62f),
-                                                    fontSize = 6.sp,
-                                                    maxLines = 1
+                                                    fontSize = 7.sp,
+                                                    lineHeight = 9.sp,
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                             }
                                         }
                                         Box(
                                             Modifier.weight(1f)
-                                                .height(88.dp)
+                                                .height(94.dp)
                                                 .clip(RoundedCornerShape(10.dp))
                                                 .background(if (hasActiveFilters) PurpleSecondary else Color(0xFF30233D))
                                                 .clickable { filterMenu = true }
@@ -2381,6 +2383,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
+                                    Spacer(Modifier.height(8.dp))
                                     Text("${visible.size} títulos na Minha Lista.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
                                 }
 
