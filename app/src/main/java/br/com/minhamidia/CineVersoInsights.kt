@@ -28,10 +28,17 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val InsightPanel = Color(0xFF17151F)
-private val InsightPurple = Color(0xFFB58AFF)
-private val InsightMuted = Color(0xFFAAA5B8)
-private val InsightText = Color(0xFFF5F1FA)
+private val InsightPanel get() = Panel
+private val InsightPurple get() = if (activeThemeLight) Purple else when (activeThemeName) {
+    "Safira" -> Color(0xFF55A5FF)
+    "Rubi" -> Color(0xFFD34B68)
+    "Esmeralda" -> Color(0xFF52C795)
+    "Âmbar" -> Color(0xFFE5BC68)
+    else -> Color(0xFFB58AFF)
+}
+private val InsightMuted get() = Muted
+private val InsightText get() = TextMain
+private val InsightTrack get() = ThemeVariant
 
 @Composable
 fun CineVersoInsightsScreen(items: List<MediaItem>, modifier: Modifier = Modifier) {
@@ -136,7 +143,7 @@ fun CineVersoInsightsScreen(items: List<MediaItem>, modifier: Modifier = Modifie
                             Text(name, color = InsightText, fontSize = 13.sp, modifier = Modifier.weight(1f))
                             Text("${entry.value} títulos", color = InsightMuted, fontSize = 11.sp)
                         }
-                        Box(Modifier.fillMaxWidth().height(6.dp).background(Color(0xFF302B3A), RoundedCornerShape(9.dp))) {
+                        Box(Modifier.fillMaxWidth().height(6.dp).background(InsightTrack, RoundedCornerShape(9.dp))) {
                             Box(Modifier.fillMaxWidth(entry.value.toFloat() / topGenres.first().value.coerceAtLeast(1)).height(6.dp).background(InsightPurple.copy(alpha = 1f - index * .12f), RoundedCornerShape(9.dp)))
                         }
                     }
