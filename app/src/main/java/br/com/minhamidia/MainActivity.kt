@@ -278,7 +278,10 @@ class MainActivity : ComponentActivity() {
             .build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork("cineverse_episode_alerts", ExistingPeriodicWorkPolicy.KEEP, alertWork)
         setContent {
-            val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+            var notificationFeedback by remember { mutableStateOf("") }
+            val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                notificationFeedback = if (granted) "Permissão do Android concedida. O CineVerso pode enviar notificações." else "Permissão negada. Ative as notificações do CineVerso nas configurações do Android."
+            }
             LaunchedEffect(Unit) {
                 val release = withContext(Dispatchers.IO) {
                     runCatchingCancellable {
@@ -2635,12 +2638,12 @@ class MainActivity : ComponentActivity() {
                                 Text("ESTREIAS DE FILMES", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
-                                        onClick = { movieAlertsEnabled = true; prefs.edit().putBoolean("movie_release_alerts_enabled", true).apply() },
+                                        onClick = { movieAlertsEnabled = true; prefs.edit().putBoolean("movie_release_alerts_enabled", true).apply(); notificationFeedback = "Alertas de estreias de filmes ativados neste aparelho." },
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.buttonColors(containerColor = if (movieAlertsEnabled) Color(0xFF238653) else palette.second, contentColor = Color.White)
                                     ) { Text("Ativar") }
                                     Button(
-                                        onClick = { movieAlertsEnabled = false; prefs.edit().putBoolean("movie_release_alerts_enabled", false).apply() },
+                                        onClick = { movieAlertsEnabled = false; prefs.edit().putBoolean("movie_release_alerts_enabled", false).apply(); notificationFeedback = "Alertas de estreias de filmes desativados." },
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.buttonColors(containerColor = if (!movieAlertsEnabled) Color(0xFFB43B4B) else palette.second, contentColor = Color.White)
                                     ) { Text("Desativar") }
@@ -2648,29 +2651,50 @@ class MainActivity : ComponentActivity() {
                                 Text("NOVOS EPISÓDIOS", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
-                                        onClick = { episodeAlertsEnabled = true; prefs.edit().putBoolean("episode_alerts_enabled", true).apply() },
+                                        onClick = { episodeAlertsEnabled = true; prefs.edit().putBoolean("episode_alerts_enabled", true).apply(); notificationFeedback = "Alertas de novos episódios ativados para as séries em Tô assistindo." },
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.buttonColors(containerColor = if (episodeAlertsEnabled) Color(0xFF238653) else palette.second, contentColor = Color.White)
                                     ) { Text("Ativar") }
                                     Button(
-                                        onClick = { episodeAlertsEnabled = false; prefs.edit().putBoolean("episode_alerts_enabled", false).apply() },
+                                        onClick = { episodeAlertsEnabled = false; prefs.edit().putBoolean("episode_alerts_enabled", false).apply(); notificationFeedback = "Alertas de novos episódios desativados." },
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.buttonColors(containerColor = if (!episodeAlertsEnabled) Color(0xFFB43B4B) else palette.second, contentColor = Color.White)
                                     ) { Text("Desativar") }
                                 }
                                 Button(
-                                    onClick = { if (android.os.Build.VERSION.SDK_INT >= 33) notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) },
+                                    onClick = {
+                                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                            if (androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                                notificationFeedback = "Permissão do Android já concedida. As notificações do CineVerso estão autorizadas."
+                                            } else notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            val enabled = androidx.core.app.NotificationManagerCompat.from(this@MainActivity).areNotificationsEnabled()
+                                            notificationFeedback = if (enabled) "Notificações permitidas pelo Android neste aparelho." else "Notificações bloqueadas. Abrindo as configurações do aplicativo."
+                                            if (!enabled) startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                                        }
+                                    },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("Permitir notificações no Android") }
                                 Button(
                                     onClick = {
+                                        val workManager = WorkManager.getInstance(this@MainActivity)
                                         val request = OneTimeWorkRequestBuilder<EpisodeAlertWorker>()
                                             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                                             .build()
-                                        WorkManager.getInstance(this@MainActivity).enqueue(request)
+                                        notificationFeedback = "Verificação iniciada. Aguarde a consulta ao TMDB."
+                                        workManager.enqueue(request)
+                                        lifecycleScope.launch {
+                                            try {
+                                                val info = withContext(Dispatchers.IO) { workManager.getWorkInfoById(request.id).get() }
+                                                notificationFeedback = info.outputData.getString("message") ?: if (info.state == androidx.work.WorkInfo.State.SUCCEEDED) "Verificação concluída." else "A verificação não foi concluída. Confira a conexão e tente novamente."
+                                            } catch (_: Exception) {
+                                                notificationFeedback = "Não foi possível obter o resultado da verificação. Tente novamente."
+                                            }
+                                        }
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("Verificar alertas agora") }
+                                if (notificationFeedback.isNotBlank()) Text(notificationFeedback, color = Muted, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                                 Divider(color = Muted.copy(alpha = .25f))
                                 Text("TEMAS", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Text("Personalize as cores do CineVerso. A escolha fica salva neste aparelho.", color = Muted, fontSize = 12.sp)
