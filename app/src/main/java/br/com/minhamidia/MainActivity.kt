@@ -2685,8 +2685,16 @@ class MainActivity : ComponentActivity() {
                                         workManager.enqueue(request)
                                         lifecycleScope.launch {
                                             try {
-                                                val info = withContext(Dispatchers.IO) { workManager.getWorkInfoById(request.id).get() }
-                                                notificationFeedback = info.outputData.getString("message") ?: if (info.state == androidx.work.WorkInfo.State.SUCCEEDED) "Verificação concluída." else "A verificação não foi concluída. Confira a conexão e tente novamente."
+                                                val info = withContext(Dispatchers.IO) {
+                                                    var latest: androidx.work.WorkInfo? = null
+                                                    repeat(240) {
+                                                        latest = workManager.getWorkInfoById(request.id).get()
+                                                        if (latest?.state?.isFinished == true) return@withContext latest
+                                                        kotlinx.coroutines.delay(500)
+                                                    }
+                                                    latest
+                                                }
+                                                notificationFeedback = info?.outputData?.getString("message") ?: if (info?.state == androidx.work.WorkInfo.State.SUCCEEDED) "Verificação concluída." else "A verificação ainda não terminou. Confira a conexão e tente novamente."
                                             } catch (_: Exception) {
                                                 notificationFeedback = "Não foi possível obter o resultado da verificação. Tente novamente."
                                             }
