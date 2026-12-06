@@ -2727,6 +2727,7 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("Verificar alertas agora") }
                                 if (notificationFeedback.isNotBlank()) Text(notificationFeedback, color = Muted, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                                }
                             }
 
                             else -> {
