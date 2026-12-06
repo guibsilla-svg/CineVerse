@@ -96,19 +96,27 @@ import java.net.URL
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val Night = Color(0xFF08070D)
-private val Panel = Color(0xFF171321)
-private val Purple = Color(0xFF7839B5)
-private val PurpleSecondary = Color(0xFF48216F)
+private var activeThemeName = "Uva"
+private fun cinePalette(name: String): Triple<Color, Color, Color> = when (name) {
+    "Safira" -> Triple(Color(0xFF080D18), Color(0xFF121D32), Color(0xFF55A5FF))
+    "Rubi" -> Triple(Color(0xFF10090C), Color(0xFF211116), Color(0xFFD34B68))
+    "Esmeralda" -> Triple(Color(0xFF080F0D), Color(0xFF14221C), Color(0xFF52C795))
+    "Âmbar" -> Triple(Color(0xFF0B0A08), Color(0xFF1D1912), Color(0xFFE5BC68))
+    else -> Triple(Color(0xFF0B0910), Color(0xFF191321), Color(0xFF7839B5))
+}
+private fun cineSecondary(name: String): Color = when (name) {
+    "Safira" -> Color(0xFF203D69)
+    "Rubi" -> Color(0xFF542033)
+    "Esmeralda" -> Color(0xFF20533E)
+    "Âmbar" -> Color(0xFF5C4520)
+    else -> Color(0xFF48216F)
+}
+private val Night get() = cinePalette(activeThemeName).first
+private val Panel get() = cinePalette(activeThemeName).second
+private val Purple get() = cinePalette(activeThemeName).third
+private val PurpleSecondary get() = cineSecondary(activeThemeName)
 private val TextMain = Color(0xFFF7F3FF)
 private val Muted = Color(0xFFB7AEC6)
-private fun cinePalette(name: String): Triple<Color, Color, Color> = when (name) {
-    "Azul" -> Triple(Color(0xFF07101C), Color(0xFF111F32), Color(0xFF54B8FF))
-    "Rubi" -> Triple(Color(0xFF18090E), Color(0xFF2B111B), Color(0xFFFF6685))
-    "Esmeralda" -> Triple(Color(0xFF07140F), Color(0xFF12251C), Color(0xFF55D6A0))
-    "Dourado" -> Triple(Color(0xFF171108), Color(0xFF29200F), Color(0xFFE6B95C))
-    else -> Triple(Night, Panel, Purple)
-}
 
 
 private fun markAllSeriesEpisodesWatched(progressJson: String): String {
@@ -311,7 +319,9 @@ class MainActivity : ComponentActivity() {
                     downloadAndInstallUpdate(release.second, release.first)
                 }
             }
-            val palette = cinePalette("Roxo")
+            var themeName by remember { mutableStateOf(prefs.getString("cine_theme", "Uva") ?: "Uva") }
+            activeThemeName = themeName
+            val palette = cinePalette(themeName)
             var homeOrder by remember { mutableStateOf(prefs.getString("home_order", "Padrão") ?: "Padrão") }
             var featuredTitle by remember { mutableStateOf(prefs.getString("featured_title", "") ?: "") }
             var verifiedFeaturedKey by remember { mutableStateOf("") }
@@ -434,6 +444,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
             var showKey by remember { mutableStateOf(false) }
+            var movieAlertsEnabled by remember { mutableStateOf(prefs.getBoolean("movie_release_alerts_enabled", true)) }
+            var episodeAlertsEnabled by remember { mutableStateOf(prefs.getBoolean("episode_alerts_enabled", true)) }
             var updateChecking by remember { mutableStateOf(false) }
             var updateMessage by remember { mutableStateOf("") }
             var busy by remember { mutableStateOf(false) }
@@ -2530,28 +2542,6 @@ class MainActivity : ComponentActivity() {
                             }
                             "Config." -> {
                                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("DESTAQUE DA PÁGINA INICIAL", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("Escolha um título da sua coleção para destacar.", color = Muted, fontSize = 12.sp)
-                                var featuredMenu by remember { mutableStateOf(false) }
-                                Box {
-                                    Button(onClick = { featuredMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                                        Text(featuredTitle.ifBlank { "Escolher título em destaque" }, maxLines = 1)
-                                    }
-                                    DropdownMenu(expanded = featuredMenu, onDismissRequest = { featuredMenu = false }) {
-                                        DropdownMenuItem(text = { Text("Sem destaque") }, onClick = { featuredTitle = ""; prefs.edit().remove("featured_title").apply(); featuredMenu = false })
-                                        all.filter { it.status == "WATCHLIST" && it.tmdbId != null }.forEach { media ->
-                                            DropdownMenuItem(text = { Text(media.title, maxLines = 1) }, onClick = { featuredTitle = media.title; prefs.edit().putString("featured_title", media.title).apply(); featuredMenu = false })
-                                        }
-                                    }
-                                }
-                                Text("ORGANIZAÇÃO DA PÁGINA INICIAL", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                listOf("Padrão", "Minha coleção primeiro", "Descobertas primeiro").forEach { option ->
-                                    Row(Modifier.fillMaxWidth().clickable { homeOrder = option; prefs.edit().putString("home_order", option).apply() }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        RadioButton(selected = homeOrder == option, onClick = { homeOrder = option; prefs.edit().putString("home_order", option).apply() })
-                                        Text(option, color = TextMain, fontSize = 13.sp)
-                                    }
-                                }
-                                Divider(color = Muted.copy(alpha = .25f))
                                 Text("ATUALIZAÇÕES DO CINEVERSO", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Text("Confira se existe uma nova versão do aplicativo. Suas listas e seus dados permanecem salvos durante a atualização.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
                                 Button(
@@ -2624,23 +2614,12 @@ class MainActivity : ComponentActivity() {
                                 if (updateMessage.isNotBlank()) {
                                     Text(updateMessage, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
                                 }
-                                Spacer(Modifier.height(8.dp))
-                                Text("BACKUP AUTOMÁTICO", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("O Android pode salvar automaticamente a coleção, o progresso e as avaliações na conta Google quando o backup do aparelho estiver ativado. Ao reinstalar o CineVerso, os dados podem ser restaurados usando a mesma conta. Não há cobrança nem servidor próprio; a execução depende das configurações e da disponibilidade do backup do Android.", color = Muted, fontSize = 12.sp)
-                                Divider(color = Muted.copy(alpha = .25f))
-                                Text("ACESSO OFFLINE", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("Sua coleção, avaliações, favoritos e progresso ficam salvos localmente. Esses dados continuam disponíveis sem internet; novas buscas, pôsteres não armazenados e atualizações do catálogo exigem conexão.", color = Muted, fontSize = 12.sp)
-                                Divider(color = Muted.copy(alpha = .25f))
-                                Text("AVALIAÇÕES TMDB", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("As notas exibidas são as avaliações da comunidade do The Movie Database (TMDB).", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
                                 Divider(color = Muted.copy(alpha = .25f))
                                 Text("INTEGRAÇÃO TMDB", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Text("A chave fica salva neste aparelho e é usada para buscar títulos, sinopses, pôsteres e avaliações.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
                                 Button(onClick = { showKey = true }, modifier = Modifier.fillMaxWidth()) { Text(if (apiKey.isBlank()) "Configurar chave TMDB" else "Alterar chave TMDB") }
                                 Divider(color = Muted.copy(alpha = .25f))
-                                Divider(color = Muted.copy(alpha = .25f))
-                                Text("TRÊS CENAS PARA SUA INDICAÇÃO", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("Ao gerar uma indicação, o CineVerso permite escolher primeiro um banner horizontal no Google Imagens e depois três capturas reais de cenas. As imagens selecionadas são usadas temporariamente na composição; não são adicionadas à galeria nem substituídas por pôsteres ou artes promocionais.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
+                                Text("BACKUP", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Button(
                                     onClick = { backupExportPicker.launch("cineverso-backup-${java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT).format(java.util.Date())}.json") },
                                     modifier = Modifier.fillMaxWidth()
@@ -2650,15 +2629,69 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("Restaurar backup") }
                                 Text("Inclui coleção, notas, status, progresso por episódio, favoritos, preferências e aprendizado do Intelligence. A restauração mescla os registros com os dados existentes, sem apagar sua coleção. A chave da API não é incluída.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-                                Text("ALERTAS DE ESTREIAS E EPISÓDIOS", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("O CineVerso verifica a cada 12 horas os próximos episódios das séries marcadas como Tô assistindo e as estreias dos filmes em Quero assistir. Os avisos de episódios cobrem hoje e os próximos dois dias; os de filmes, os próximos sete dias. As datas dependem das informações disponíveis no TMDB.", color = Muted, fontSize = 12.sp)
-                                Button(onClick = { if (android.os.Build.VERSION.SDK_INT >= 33) notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }, modifier = Modifier.fillMaxWidth()) { Text("Ativar permissão de notificações") }
-                                Button(onClick = {
-                                    val request = OneTimeWorkRequestBuilder<EpisodeAlertWorker>()
-                                        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                                        .build()
-                                    WorkManager.getInstance(this@MainActivity).enqueue(request)
-                                }, modifier = Modifier.fillMaxWidth()) { Text("Verificar estreias e episódios agora") }
+                                Divider(color = Muted.copy(alpha = .25f))
+                                Text("NOTIFICAÇÕES", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("Escolha quais avisos deseja receber. As estreias de filmes consideram a data de lançamento no Brasil e são avisadas 15 dias antes. Os episódios são acompanhados em todas as séries marcadas como Tô assistindo.", color = Muted, fontSize = 12.sp)
+                                Text("ESTREIAS DE FILMES", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = { movieAlertsEnabled = true; prefs.edit().putBoolean("movie_release_alerts_enabled", true).apply() },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (movieAlertsEnabled) Color(0xFF238653) else palette.second, contentColor = Color.White)
+                                    ) { Text("Ativar") }
+                                    Button(
+                                        onClick = { movieAlertsEnabled = false; prefs.edit().putBoolean("movie_release_alerts_enabled", false).apply() },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (!movieAlertsEnabled) Color(0xFFB43B4B) else palette.second, contentColor = Color.White)
+                                    ) { Text("Desativar") }
+                                }
+                                Text("NOVOS EPISÓDIOS", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = { episodeAlertsEnabled = true; prefs.edit().putBoolean("episode_alerts_enabled", true).apply() },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (episodeAlertsEnabled) Color(0xFF238653) else palette.second, contentColor = Color.White)
+                                    ) { Text("Ativar") }
+                                    Button(
+                                        onClick = { episodeAlertsEnabled = false; prefs.edit().putBoolean("episode_alerts_enabled", false).apply() },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (!episodeAlertsEnabled) Color(0xFFB43B4B) else palette.second, contentColor = Color.White)
+                                    ) { Text("Desativar") }
+                                }
+                                Button(
+                                    onClick = { if (android.os.Build.VERSION.SDK_INT >= 33) notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Permitir notificações no Android") }
+                                Button(
+                                    onClick = {
+                                        val request = OneTimeWorkRequestBuilder<EpisodeAlertWorker>()
+                                            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                                            .build()
+                                        WorkManager.getInstance(this@MainActivity).enqueue(request)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Verificar alertas agora") }
+                                Divider(color = Muted.copy(alpha = .25f))
+                                Text("TEMAS", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("Personalize as cores do CineVerso. A escolha fica salva neste aparelho.", color = Muted, fontSize = 12.sp)
+                                listOf("Uva", "Safira", "Rubi", "Esmeralda", "Âmbar").forEach { option ->
+                                    Row(
+                                        Modifier.fillMaxWidth()
+                                            .background(if (themeName == option) palette.second else Color.Transparent, RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                themeName = option
+                                                activeThemeName = option
+                                                prefs.edit().putString("cine_theme", option).apply()
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(Modifier.size(22.dp).background(cinePalette(option).third, RoundedCornerShape(50)))
+                                        Spacer(Modifier.width(12.dp))
+                                        Text(option, color = TextMain, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                        if (themeName == option) Text("ATIVO", color = cinePalette(option).third, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
                                 }
                             }
 
