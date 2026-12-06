@@ -96,9 +96,9 @@ import java.net.URL
 import org.json.JSONArray
 import org.json.JSONObject
 
-private var activeThemeName = "Uva"
-private var activeThemeLight = false
-private fun cinePalette(name: String, light: Boolean = activeThemeLight): Triple<Color, Color, Color> {
+internal var activeThemeName = "Uva"
+internal var activeThemeLight = false
+internal fun cinePalette(name: String, light: Boolean = activeThemeLight): Triple<Color, Color, Color> {
     val accent = when (name) {
         "Safira" -> Color(0xFF2876C9)
         "Rubi" -> Color(0xFFB83250)
@@ -129,12 +129,12 @@ private fun cineSecondary(name: String): Color = if (activeThemeLight) when (nam
     else -> Color(0xFF48216F)
 }
 private val Night get() = cinePalette(activeThemeName).first
-private val Panel get() = cinePalette(activeThemeName).second
-private val Purple get() = cinePalette(activeThemeName).third
+internal val Panel get() = cinePalette(activeThemeName).second
+internal val Purple get() = cinePalette(activeThemeName).third
 private val PurpleSecondary get() = cineSecondary(activeThemeName)
-private val TextMain get() = if (activeThemeLight) Color(0xFF211B28) else Color(0xFFF7F3FF)
-private val Muted get() = if (activeThemeLight) Color(0xFF625B6B) else Color(0xFFB7AEC6)
-private val ThemeVariant get() = if (activeThemeLight) Color(0xFFECEAF0) else Color(0xFF292039)
+internal val TextMain get() = if (activeThemeLight) Color(0xFF211B28) else Color(0xFFF7F3FF)
+internal val Muted get() = if (activeThemeLight) Color(0xFF625B6B) else Color(0xFFB7AEC6)
+internal val ThemeVariant get() = if (activeThemeLight) Color(0xFFECEAF0) else Color(0xFF292039)
 private val AdaptiveContent get() = if (activeThemeLight) TextMain else Color.White
 private val AdaptiveCompleted get() = if (activeThemeLight) Color(0xFF176B45) else Color(0xFF65D6A0)
 private fun cineImageOverlayBrush() = androidx.compose.ui.graphics.Brush.verticalGradient(
