@@ -33,6 +33,9 @@ class EpisodeAlertWorker(context: Context, params: WorkerParameters) : Coroutine
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return@withContext Result.success(workDataOf("message" to "Permissão de notificações negada pelo Android. Autorize o CineVerso nas configurações do aparelho."))
+        if (!NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()) {
+            return@withContext Result.success(workDataOf("message" to "As notificações do CineVerso estão bloqueadas nas configurações do Android. Autorize o aplicativo e tente novamente."))
+        }
 
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = "cineverse_episodes"
@@ -117,7 +120,7 @@ class EpisodeAlertWorker(context: Context, params: WorkerParameters) : Coroutine
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: SecurityException) {
-            Result.success()
+            Result.success(workDataOf("message" to "O Android bloqueou o envio das notificações. Confira as permissões do aplicativo."))
         } catch (_: Exception) {
             Result.retry()
         }
