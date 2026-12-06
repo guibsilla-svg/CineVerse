@@ -2285,8 +2285,18 @@ class MainActivity : ComponentActivity() {
                                     }
                                 } else {
                                 if (myListHeaderVisible) {
-                                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        listOf(Triple("Quero assistir", "▣", statusCounts["Quero assistir"] ?: 0), Triple("Tô assistindo", "▶", statusCounts["Tô assistindo"] ?: 0), Triple("Já assisti", "✓", statusCounts["Já assisti"] ?: 0)).forEach { (statusOption, symbol, count) ->
+                                    var filterMenu by remember { mutableStateOf(false) }
+                                    val hasActiveFilters = yearFilter != "Todos" || categoryFilter != "TODOS" || sortMode != "Inclusão (mais recente)"
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(top = 4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        listOf(
+                                            Triple("Quero assistir", "▣", statusCounts["Quero assistir"] ?: 0),
+                                            Triple("Tô assistindo", "▶", statusCounts["Tô assistindo"] ?: 0),
+                                            Triple("Já assisti", "✓", statusCounts["Já assisti"] ?: 0)
+                                        ).forEach { (statusOption, symbol, count) ->
                                             val selectedStatusColor by animateColorAsState(
                                                 targetValue = if (filter == statusOption) Purple else Panel,
                                                 animationSpec = tween(180),
@@ -2295,60 +2305,56 @@ class MainActivity : ComponentActivity() {
                                             val selected = filter == statusOption
                                             Column(
                                                 Modifier.weight(1f)
+                                                    .height(88.dp)
                                                     .background(selectedStatusColor, RoundedCornerShape(10.dp))
                                                     .clickable { lastNormalListFilter = statusOption; filter = statusOption }
-                                                    .padding(horizontal = 7.dp, vertical = 5.dp),
-                                                verticalArrangement = Arrangement.spacedBy(1.dp)
+                                                    .padding(horizontal = 3.dp, vertical = 7.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
                                             ) {
-                                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Text(statusOption, color = if (selected) Color.White else Muted, fontSize = 8.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                                    if (statusOption == "Quero assistir") {
-                                                        Icon(Icons.Filled.Bookmark, contentDescription = "Quero assistir", tint = Color.White.copy(alpha = if (selected) 1f else 0.72f), modifier = Modifier.size(13.dp))
-                                                    } else {
-                                                        Text(symbol, color = Color.White.copy(alpha = if (selected) 1f else 0.72f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                                    }
+                                                if (statusOption == "Quero assistir") {
+                                                    Icon(Icons.Filled.Bookmark, contentDescription = statusOption, tint = Color.White.copy(alpha = if (selected) 1f else 0.78f), modifier = Modifier.size(15.dp))
+                                                } else {
+                                                    Text(symbol, color = Color.White.copy(alpha = if (selected) 1f else 0.78f), fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 15.sp)
                                                 }
-                                                Text(count.toString(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, lineHeight = 18.sp)
                                                 Text(
-                                                    "${statusMovieCounts[statusOption] ?: 0} filmes • ${statusSeriesCounts[statusOption] ?: 0} séries",
+                                                    when (statusOption) {
+                                                        "Quero assistir" -> "Quero"
+                                                        "Tô assistindo" -> "Assistindo"
+                                                        else -> "Assistidos"
+                                                    },
+                                                    color = if (selected) Color.White else Muted,
+                                                    fontSize = 8.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1
+                                                )
+                                                Text(count.toString(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, lineHeight = 17.sp)
+                                                Text(
+                                                    "${statusMovieCounts[statusOption] ?: 0} filmes · ${statusSeriesCounts[statusOption] ?: 0} séries",
                                                     color = Color.White.copy(alpha = if (selected) 0.88f else 0.62f),
-                                                    fontSize = 7.5.sp,
+                                                    fontSize = 6.sp,
                                                     maxLines = 1
                                                 )
                                             }
                                         }
-                                    }
-                                    Row(
-                                        Modifier.fillMaxWidth().height(44.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text("Filmes e séries", color = Color(0xFFD5B8F0), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                        var filterMenu by remember { mutableStateOf(false) }
-                                        val hasActiveFilters = yearFilter != "Todos" || categoryFilter != "TODOS" || sortMode != "Inclusão (mais recente)"
-                                        Box {
-                                            Row(
-                                                Modifier
-                                                    .clip(RoundedCornerShape(9.dp))
-                                                    .background(Color(0xFF30233D))
-                                                    .clickable { filterMenu = true }
-                                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Filled.FilterList,
-                                                    contentDescription = null,
-                                                    tint = if (hasActiveFilters) Color(0xFFD5A5FF) else Color(0xFFD7B5F5),
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Text("Filtros", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        Box(
+                                            Modifier.weight(1f)
+                                                .height(88.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(if (hasActiveFilters) PurpleSecondary else Color(0xFF30233D))
+                                                .clickable { filterMenu = true }
+                                                .padding(horizontal = 3.dp, vertical = 7.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                Icon(Icons.Filled.FilterList, contentDescription = "Abrir filtros", tint = Color(0xFFE2C7F8), modifier = Modifier.size(21.dp))
+                                                Text("Filtros", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                                                 if (hasActiveFilters) {
                                                     Box(Modifier.size(6.dp).background(Color(0xFFD5A5FF), RoundedCornerShape(50)))
                                                 }
-                                                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = Color(0xFFD7B5F5), modifier = Modifier.size(15.dp))
                                             }
                                             DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
+
                                                 DropdownMenuItem(text = { Text("TIPO DE CONTEÚDO", color = Purple, fontWeight = FontWeight.Bold) }, onClick = {}, enabled = false)
                                                 listOf("TODOS" to "Todos", "FILMES" to "Filmes", "SÉRIES" to "Séries").forEach { (value, label) ->
                                                     DropdownMenuItem(
