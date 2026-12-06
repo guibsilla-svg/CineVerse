@@ -45,6 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.automirrored.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.FilterList
@@ -2346,7 +2347,7 @@ class MainActivity : ComponentActivity() {
                                                 if (hasActiveFilters) {
                                                     Box(Modifier.size(6.dp).background(Color(0xFFD5A5FF), RoundedCornerShape(50)))
                                                 }
-                                                Icon(Icons.AutoMirrored.Filled.ArrowDropDown, contentDescription = null, tint = Color(0xFFD7B5F5), modifier = Modifier.size(15.dp))
+                                                Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = Color(0xFFD7B5F5), modifier = Modifier.size(15.dp))
                                             }
                                             DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
                                                 DropdownMenuItem(text = { Text("TIPO DE CONTEÚDO", color = Purple, fontWeight = FontWeight.Bold) }, onClick = {}, enabled = false)
