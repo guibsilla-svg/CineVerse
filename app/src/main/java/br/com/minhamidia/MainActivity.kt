@@ -2407,6 +2407,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
+                                }
                                 } else {
                                     LazyColumn(
                                         modifier = Modifier.weight(1f),
