@@ -151,8 +151,9 @@ object TmdbClient {
                 "include_adult" to "false",
                 "sort_by" to "popularity.desc",
                 "page" to page.coerceIn(1, 500).toString(),
-                "${dateKey}.gte" to java.time.LocalDate.now().toString()
+                "${dateKey}.gte" to java.time.LocalDate.now().plusDays(1).toString()
             )
+            if (mediaType == "movie") futureParams["with_release_type"] = "2|3"
             if (genreId != null) futureParams["with_genres"] = genreId.toString()
             return request("/discover/$mediaType", credential, futureParams)
         }
