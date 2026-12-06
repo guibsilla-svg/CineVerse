@@ -2302,12 +2302,12 @@ class MainActivity : ComponentActivity() {
                                     }
                                     Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         var filterMenu by remember { mutableStateOf(false) }
-                                        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.size(34.dp).clickable { filterMenu = true }, contentAlignment = Alignment.Center) {
                                             Icon(
                                                 Icons.Filled.FilterList,
                                                 contentDescription = "Filtrar Minha Lista",
                                                 tint = if (yearFilter != "Todos" || categoryFilter != "TODOS" || sortMode != "Inclusão (mais recente)") Purple else Muted,
-                                                modifier = Modifier.size(20.dp).clickable { filterMenu = true }
+                                                modifier = Modifier.size(20.dp)
                                             )
                                             DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
                                                 DropdownMenuItem(text = { Text("TIPO DE CONTEÚDO", color = Purple, fontWeight = FontWeight.Bold) }, onClick = {}, enabled = false)
