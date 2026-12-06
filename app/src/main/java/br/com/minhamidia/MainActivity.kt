@@ -93,7 +93,8 @@ import org.json.JSONObject
 
 private val Night = Color(0xFF08070D)
 private val Panel = Color(0xFF171321)
-private val Purple = Color(0xFFAC65FF)
+private val Purple = Color(0xFF7839B5)
+private val PurpleSecondary = Color(0xFF48216F)
 private val TextMain = Color(0xFFF7F3FF)
 private val Muted = Color(0xFFB7AEC6)
 private fun cinePalette(name: String): Triple<Color, Color, Color> = when (name) {
@@ -1148,7 +1149,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            MaterialTheme(colorScheme = darkColorScheme(primary = palette.third, onPrimary = Color.White, secondary = Color(0xFF9B5CFF), onSecondary = Color.White, secondaryContainer = Color(0xFF49266F), onSecondaryContainer = Color.White, tertiary = Color(0xFF39C99A), onTertiary = Color(0xFF07140F), background = palette.first, surface = palette.second, surfaceVariant = Color(0xFF292039), onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted)) {
+            MaterialTheme(colorScheme = darkColorScheme(primary = palette.third, onPrimary = Color.White, secondary = PurpleSecondary, onSecondary = Color.White, secondaryContainer = PurpleSecondary, onSecondaryContainer = Color.White, tertiary = Color(0xFF39C99A), onTertiary = Color(0xFF07140F), background = palette.first, surface = palette.second, surfaceVariant = Color(0xFF292039), onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted)) {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = palette.first) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
                         Box(
@@ -1610,11 +1611,11 @@ class MainActivity : ComponentActivity() {
                                                 },
                                                 modifier = Modifier.fillMaxWidth(),
                                                 enabled = !sharingRecommendation,
-                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF5E35B1), contentColor = Color.White)
+                                                colors = ButtonDefaults.buttonColors(containerColor = PurpleSecondary, contentColor = Color.White)
                                             ) {
                                                 if (sharingRecommendation) {
                                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                                                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFFC29AFF))
+                                                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Purple)
                                                         Spacer(Modifier.width(10.dp))
                                                         Text("GERANDO CARD…", fontWeight = FontWeight.Bold)
                                                     }
@@ -1721,7 +1722,7 @@ class MainActivity : ComponentActivity() {
                                                         }
                                                     },
                                                     modifier = Modifier.fillMaxWidth(),
-                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2040), contentColor = Color(0xFFC29AFF))
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2040), contentColor = Purple)
                                                 ) { Text("REMOVER DA MINHA LISTA", color = Color.White, fontWeight = FontWeight.Bold) }
                                             } else {
                                                 Text("ADICIONAR À MINHA LISTA", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -1782,7 +1783,7 @@ class MainActivity : ComponentActivity() {
                                                         val watchedInSeason = (0 until episodeList.length()).count { episodeList.optJSONObject(it)?.optBoolean("watched", false) == true }
                                                         val seasonLabel = when (seasonStatus) { "WATCHED" -> "JÁ ASSISTIDA"; "WATCHING" -> "EM ANDAMENTO"; else -> "QUERO ASSISTIR" }
                                                         val seasonAccent = Color.White
-                                                        val seasonBackground = when (seasonStatus) { "WATCHING" -> Color(0xFF35105F); "WATCHED" -> Color(0xFF24143A); else -> Panel }
+                                                        val seasonBackground = when (seasonStatus) { "WATCHING" -> PurpleSecondary; "WATCHED" -> Color(0xFF24143A); else -> Panel }
                                                         Column(Modifier.fillMaxWidth().background(seasonBackground, RoundedCornerShape(12.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                                 Column(Modifier.weight(1f).clickable { seasonExpanded = !seasonExpanded }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2194,7 +2195,7 @@ class MainActivity : ComponentActivity() {
                                                                             fontSize = 7.sp,
                                                                             fontWeight = FontWeight.ExtraBold,
                                                                             modifier = Modifier.padding(4.dp)
-                                                                                .background(Color(0xFF713BA5), RoundedCornerShape(5.dp))
+                                                                                .background(Purple, RoundedCornerShape(5.dp))
                                                                                 .padding(horizontal = 5.dp, vertical = 3.dp)
                                                                         )
                                                                     }
@@ -2226,7 +2227,7 @@ class MainActivity : ComponentActivity() {
                                                                             "WATCHING" -> "TÔ ASSISTINDO"
                                                                             else -> "QUERO ASSISTIR"
                                                                         },
-                                                                        color = if (completed) Color(0xFFD8B5FF) else Purple,
+                                                                        color = if (completed) Purple else Purple,
                                                                         fontSize = 8.sp,
                                                                         fontWeight = FontWeight.ExtraBold,
                                                                         maxLines = 1
@@ -2710,7 +2711,7 @@ class MainActivity : ComponentActivity() {
                                     Row(
                                         Modifier.fillMaxWidth()
                                             .background(
-                                                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF38205D), Color(0xFF171321))),
+                                                androidx.compose.ui.graphics.Brush.linearGradient(listOf(PurpleSecondary, Color(0xFF171321))),
                                                 RoundedCornerShape(20.dp)
                                             )
                                             .clickable { rouletteSuggestion = null; showRouletteDialog = true }
@@ -2725,14 +2726,14 @@ class MainActivity : ComponentActivity() {
                                         }
                                         Spacer(Modifier.width(14.dp))
                                         Column(Modifier.weight(1f)) {
-                                            Text("ROLETA CINEVERSO", color = Color(0xFFD7B5FF), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                                            Text("ROLETA CINEVERSO", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                                             Text("Deixe a escolha por nossa conta", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                                             Text("Sua lista ou uma descoberta aleatória no catálogo.", color = Muted, fontSize = 11.sp)
                                             Spacer(Modifier.height(7.dp))
                                             Text("GIRAR AGORA  →", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                                         }
                                     }
-                                    Text("SUA PRÓXIMA SESSÃO", color = Color(0xFFD7B5FF), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
+                                    Text("SUA PRÓXIMA SESSÃO", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
                                     if (heroTitle != null) {
                                         Card(
                                             onClick = { openHomeTitle(heroTitle) },
@@ -2765,7 +2766,7 @@ class MainActivity : ComponentActivity() {
                                                 ) {
                                                     Text(
                                                         if (selectedFeature != null) "DESTAQUE DA SUA COLEÇÃO" else "UMA ESCOLHA DO INTELLIGENCE",
-                                                        color = Color(0xFFD7B5FF), fontSize = 9.sp,
+                                                        color = Purple, fontSize = 9.sp,
                                                         fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp
                                                     )
                                                     Text(heroTitle.title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
@@ -2989,8 +2990,8 @@ class MainActivity : ComponentActivity() {
                                                         topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
                                                         size = androidx.compose.ui.geometry.Size(diameter - inset * 2, diameter - inset * 2))
                                                 }
-                                                drawCircle(Color(0xFFB77AFF), radius = diameter / 2 - 2.dp.toPx(), style = Stroke(3.dp.toPx()))
-                                                drawCircle(Color(0xFF6E4A91), radius = diameter * .31f, style = Stroke(2.dp.toPx()))
+                                                drawCircle(Purple, radius = diameter / 2 - 2.dp.toPx(), style = Stroke(3.dp.toPx()))
+                                                drawCircle(PurpleSecondary, radius = diameter * .31f, style = Stroke(2.dp.toPx()))
                                                 drawCircle(Color(0xFF1A1324), radius = diameter * .245f)
                                             }
                                             Box(Modifier.size(320.dp).graphicsLayer { rotationZ = rouletteWheelRotation.value },
@@ -3157,7 +3158,7 @@ private fun TmdbRatingBadge(value: Double, modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxSize()
             )
             Text(
-                "%.1f".format(java.util.Locale.US, value.coerceIn(0.0, 10.0)),
+                "%.1f".format(java.util.Locale("pt", "BR"), value.coerceIn(0.0, 10.0)),
                 color = Color(0xFF241A00),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Black,
@@ -3220,7 +3221,7 @@ private fun CineFilterChip(
             disabledContainerColor = Color(0xFF211A2D),
             disabledLabelColor = Muted.copy(alpha = 0.55f)
         ),
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Purple else Color(0xFF59416F))
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Purple else PurpleSecondary)
     )
 }
 
@@ -3231,7 +3232,7 @@ private fun ListToggleButton(inList: Boolean, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().height(32.dp),
         contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (inList) Color(0xFF5E35B1) else Color(0xFF8B4DDB),
+            containerColor = if (inList) PurpleSecondary else Purple,
             contentColor = Color.White
         )
     ) {
