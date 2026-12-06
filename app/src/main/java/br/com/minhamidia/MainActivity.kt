@@ -334,10 +334,6 @@ class MainActivity : ComponentActivity() {
             var detailCastLoading by remember { mutableStateOf(false) }
             var detailBackdropPath by remember { mutableStateOf<String?>(null) }
             var sortMode by remember { mutableStateOf("Inclusão (mais recente)") }
-            var draggedPosterId by remember { mutableStateOf<Long?>(null) }
-            var dragOrder by remember { mutableStateOf<List<Long>>(emptyList()) }
-            var dragPointer by remember { mutableStateOf(Offset.Zero) }
-            val latestDragOrder by rememberUpdatedState(dragOrder)
             var results by remember { mutableStateOf(emptyList<TmdbResult>()) }
             var detailItem by remember { mutableStateOf<TmdbResult?>(null) }
             fun returnFromDetails() {
@@ -1145,39 +1141,11 @@ class MainActivity : ComponentActivity() {
                 }
                 yearMatches(media.year, yearFilter) && categoryMatches && statusMatches
             }
-            val manualVisible = visibleUnsorted.sortedWith(compareBy<MediaItem> { if (it.sortOrder > 0) it.sortOrder else it.id }.thenBy { it.id })
             val visible = when (sortMode) {
                 "A–Z" -> visibleUnsorted.sortedBy { it.title.lowercase(java.util.Locale.ROOT) }
                 "Ano (mais recente)" -> visibleUnsorted.sortedByDescending { it.year.toIntOrNull() ?: 0 }
-                "Inclusão (mais recente)" -> visibleUnsorted.sortedByDescending { it.id }
                 "Inclusão (mais antiga)" -> visibleUnsorted.sortedBy { it.id }
-                else -> if (draggedPosterId != null && dragOrder.isNotEmpty()) {
-                    val byId = manualVisible.associateBy { it.id }
-                    dragOrder.mapNotNull { byId[it] } + manualVisible.filter { it.id !in dragOrder }
-                } else manualVisible
-            }
-            // Bounds são escritos por callbacks de layout na thread principal;
-            // não precisam integrar o Snapshot observável do Compose.
-            val posterBounds = remember { mutableMapOf<Long, Rect>() }
-            val latestVisibleIds by rememberUpdatedState(visible.map { it.id }.toSet())
-            fun persistManualOrder(orderedIds: List<Long>) {
-                if (sortMode != "Manual" || orderedIds.isEmpty()) return
-                val orderedVisible = orderedIds.mapNotNull { id -> all.firstOrNull { it.id == id } }
-                val visibleIds = orderedVisible.map { it.id }.toSet()
-                if (orderedVisible.size != visibleIds.size) return
-                val completeOrder = all.sortedWith(compareBy<MediaItem> { if (it.sortOrder > 0) it.sortOrder else it.id }.thenBy { it.id }).toMutableList()
-                var nextVisible = 0
-                for (index in completeOrder.indices) {
-                    if (completeOrder[index].id in visibleIds) {
-                        if (nextVisible >= orderedVisible.size) return
-                        completeOrder[index] = orderedVisible[nextVisible++]
-                    }
-                }
-                lifecycleScope.launch {
-                    completeOrder.forEachIndexed { index, item ->
-                        dao.update(item.copy(sortOrder = (index + 1L) * 1000L))
-                    }
-                }
+                else -> visibleUnsorted.sortedByDescending { it.id }
             }
             MaterialTheme(colorScheme = darkColorScheme(primary = palette.third, onPrimary = Color.White, secondary = PurpleSecondary, onSecondary = Color.White, secondaryContainer = PurpleSecondary, onSecondaryContainer = Color.White, tertiary = Color(0xFF39C99A), onTertiary = Color(0xFF07140F), background = palette.first, surface = palette.second, surfaceVariant = Color(0xFF292039), onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted)) {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = palette.first) {
@@ -2376,66 +2344,7 @@ class MainActivity : ComponentActivity() {
                                     contentPadding = PaddingValues(bottom = 16.dp)
                                 ) {
                                     items(visible, key = { it.id }) { media ->
-                                        Box(
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .onGloballyPositioned { coordinates -> posterBounds[media.id] = coordinates.boundsInRoot() }
-                                                .graphicsLayer {
-                                                    if (draggedPosterId == media.id) {
-                                                        val center = posterBounds[media.id]?.center ?: Offset.Zero
-                                                        translationX = dragPointer.x - center.x
-                                                        translationY = dragPointer.y - center.y
-                                                        shadowElevation = 18f
-                                                    }
-                                                }
-                                                .pointerInput(media.id, sortMode) {
-                                                    if (sortMode == "Manual") {
-                                                        var lastTargetId: Long? = null
-                                                        detectDragGesturesAfterLongPress(
-                                                            onDragStart = {
-                                                                draggedPosterId = media.id
-                                                                dragOrder = visible.map { it.id }
-                                                                dragPointer = posterBounds[media.id]?.center ?: it
-                                                                lastTargetId = null
-                                                            },
-                                                            onDragEnd = {
-                                                                persistManualOrder(latestDragOrder)
-                                                                draggedPosterId = null
-                                                                dragOrder = emptyList()
-                                                                lastTargetId = null
-                                                            },
-                                                            onDragCancel = {
-                                                                draggedPosterId = null
-                                                                dragOrder = emptyList()
-                                                                lastTargetId = null
-                                                            },
-                                                            onDrag = { change, amount ->
-                                                                change.consume()
-                                                                dragPointer += amount
-                                                                val targetId = posterBounds.entries.firstOrNull { entry ->
-                                                                    entry.key != media.id &&
-                                                                        entry.key in latestVisibleIds &&
-                                                                        entry.value.contains(dragPointer)
-                                                                }?.key
-                                                                if (targetId == null) {
-                                                                    lastTargetId = null
-                                                                } else if (targetId != lastTargetId) {
-                                                                    lastTargetId = targetId
-                                                                    val currentOrder = latestDragOrder
-                                                                    val fromIndex = currentOrder.indexOf(media.id)
-                                                                    val toIndex = currentOrder.indexOf(targetId)
-                                                                    if (fromIndex >= 0 && toIndex >= 0 && fromIndex != toIndex) {
-                                                                        val updatedOrder = currentOrder.toMutableList()
-                                                                        val movingId = updatedOrder.removeAt(fromIndex)
-                                                                        updatedOrder.add(toIndex, movingId)
-                                                                        dragOrder = updatedOrder
-                                                                    }
-                                                                }
-                                                            }
-                                                        )
-                                                    }
-                                                }
-                                        ) {
+                                        Box(Modifier.fillMaxWidth()) {
                                             CompactMediaCard(media, Modifier.fillMaxWidth(), onRemove = { lifecycleScope.launch { dao.delete(media) } }) {
                                                 detailItem = TmdbResult(media.tmdbId ?: 0, media.title, media.mediaType, media.year, media.posterPath, media.overview, media.releaseDate, media.tmdbVoteAverage)
                                                 detailReturnPage = "Minha lista"
