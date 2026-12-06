@@ -1130,7 +1130,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            MaterialTheme(colorScheme = darkColorScheme(primary = palette.third, background = palette.first, surface = palette.second, onBackground = TextMain, onSurface = TextMain)) {
+            MaterialTheme(colorScheme = darkColorScheme(primary = palette.third, onPrimary = Color.White, secondary = Color(0xFF9B5CFF), onSecondary = Color.White, secondaryContainer = Color(0xFF49266F), onSecondaryContainer = Color.White, tertiary = Color(0xFF39C99A), onTertiary = Color(0xFF07140F), background = palette.first, surface = palette.second, surfaceVariant = Color(0xFF292039), onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = Muted)) {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = palette.first) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
                         Box(
@@ -1165,8 +1165,8 @@ class MainActivity : ComponentActivity() {
                             "Explorar" -> {
                                 Column(Modifier.weight(1f)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        FilterChip(selected = exploreType == "movie", onClick = { exploreType = "movie" }, label = { Text("Filmes") })
-                                        FilterChip(selected = exploreType == "tv", onClick = { exploreType = "tv" }, label = { Text("Séries") })
+                                        CineFilterChip(selected = exploreType == "movie", onClick = { exploreType = "movie" }, label = { Text("Filmes") })
+                                        CineFilterChip(selected = exploreType == "tv", onClick = { exploreType = "tv" }, label = { Text("Séries") })
                                     }
                                     Spacer(Modifier.height(8.dp))
                                     OutlinedTextField(
@@ -1176,7 +1176,7 @@ class MainActivity : ComponentActivity() {
                                         placeholder = { Text("Buscar filmes ou séries pelo título") },
                                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                                         trailingIcon = {
-                                            if (exploreQuery.isNotEmpty()) TextButton(onClick = { exploreQuery = "" }) { Text("Limpar") }
+                                            if (exploreQuery.isNotEmpty()) Button(onClick = { exploreQuery = "" }) { Text("Limpar") }
                                         },
                                         singleLine = true,
                                         shape = RoundedCornerShape(15.dp)
@@ -1185,20 +1185,20 @@ class MainActivity : ComponentActivity() {
                                     Text(if (exploreQuery.isBlank()) "DESCUBRA MAIS" else "RESULTADOS DA BUSCA", color = Purple, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, letterSpacing = 1.sp)
                                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         listOf("Em alta" to "trending", "Populares" to "popular", "Mais bem avaliados" to "top_rated", "Recentes" to "recent", "Em breve" to "upcoming", "Franquias" to "franchises").forEach { (label, value) ->
-                                            FilterChip(selected = exploreCategory == value, onClick = { if (value == "franchises" && exploreCategory != "franchises") { previousExploreCategory = exploreCategory; exploreFranchises = emptyList(); exploreFranchisePage = 0; exploreFranchisesCanLoadMore = true }; exploreCategory = value; selectedExploreFranchise = null; exploreCatalogLoadedKey = "" }, label = { Text(label, fontSize = 11.sp) })
+                                            CineFilterChip(selected = exploreCategory == value, onClick = { if (value == "franchises" && exploreCategory != "franchises") { previousExploreCategory = exploreCategory; exploreFranchises = emptyList(); exploreFranchisePage = 0; exploreFranchisesCanLoadMore = true }; exploreCategory = value; selectedExploreFranchise = null; exploreCatalogLoadedKey = "" }, label = { Text(label, fontSize = 11.sp) })
                                         }
                                     }
                                     var exploreGenreMenu by remember { mutableStateOf(false) }
                                     var exploreYearMenu by remember { mutableStateOf(false) }
                                     if (exploreCategory != "franchises") {
                                     Box(Modifier.fillMaxWidth()) {
-                                        OutlinedButton(onClick = { exploreYearMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("Período: $exploreYearPeriod  ▾") }
+                                        Button(onClick = { exploreYearMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("Período: $exploreYearPeriod  ▾") }
                                         DropdownMenu(expanded = exploreYearMenu, onDismissRequest = { exploreYearMenu = false }) {
                                             listOf("Todos", "2020–atual", "2010–2019", "2000–2009", "1990–1999", "1980–1989", "Antes de 1980").forEach { period -> DropdownMenuItem(text = { Text(period) }, onClick = { exploreYearPeriod = period; exploreYearMenu = false; exploreCatalogLoadedKey = ""; exploreSearchLoadedKey = "" }) }
                                         }
                                     }
                                     Box {
-                                        OutlinedButton(onClick = { exploreGenreMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("Gênero: $exploreGenre  ▾") }
+                                        Button(onClick = { exploreGenreMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("Gênero: $exploreGenre  ▾") }
                                         DropdownMenu(expanded = exploreGenreMenu, onDismissRequest = { exploreGenreMenu = false }) {
                                             exploreGenres(exploreType).forEach { (name, _) -> DropdownMenuItem(text = { Text(name) }, onClick = { exploreGenre = name; exploreGenreMenu = false }) }
                                         }
@@ -1207,7 +1207,7 @@ class MainActivity : ComponentActivity() {
                                     Spacer(Modifier.height(8.dp))
                                     if (exploreCategory == "franchises") {
                                         if (selectedExploreFranchise == null) {
-                                            TextButton(onClick = { exploreCategory = previousExploreCategory; selectedExploreFranchise = null; exploreCatalogLoadedKey = "" }) {
+                                            Button(onClick = { exploreCategory = previousExploreCategory; selectedExploreFranchise = null; exploreCatalogLoadedKey = "" }) {
                                                 Text("‹ Voltar para Explorar", color = Purple)
                                             }
                                             Text("UNIVERSOS CINEMATOGRÁFICOS", color = Purple, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, letterSpacing = 1.sp)
@@ -1265,7 +1265,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         } else {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                TextButton(onClick = { selectedExploreFranchise = null }) { Text("‹ Franquias", color = Purple) }
+                                                Button(onClick = { selectedExploreFranchise = null }) { Text("‹ Franquias", color = Purple) }
                                                 Text(selectedExploreFranchise!!.name, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)
                                             }
                                             Text("FILMES EM ORDEM DE LANÇAMENTO", color = Muted, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp)
@@ -1314,7 +1314,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             }
                                             if (exploreCanLoadMore) item {
-                                                OutlinedButton(onClick = { if (!exploreLoading) lifecycleScope.launch { exploreLoading = true; val nextPage = explorePage + 1; val genreId = if (exploreGenre == "Todos") null else exploreGenres(exploreType).firstOrNull { it.first == exploreGenre }?.second; runCatchingCancellable { TmdbClient.catalog(exploreType, exploreCategory, nextPage, genreId, apiKey, exploreYearPeriod).filter { it.posterPath != null } }.onSuccess { items -> val filteredItems = items.filter { yearMatches(it.year, exploreYearPeriod) }; val newItems = filteredItems.filter { candidate -> exploreResults.none { it.id == candidate.id && it.type == candidate.type } }; exploreResults = exploreResults + newItems; explorePage = nextPage; exploreCanLoadMore = items.size >= 20 }.onFailure { exploreError = it.message ?: "Falha ao carregar mais títulos." }; exploreLoading = false } }, modifier = Modifier.fillMaxWidth(), enabled = !exploreLoading) { if (exploreLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Carregar mais títulos") }
+                                                Button(onClick = { if (!exploreLoading) lifecycleScope.launch { exploreLoading = true; val nextPage = explorePage + 1; val genreId = if (exploreGenre == "Todos") null else exploreGenres(exploreType).firstOrNull { it.first == exploreGenre }?.second; runCatchingCancellable { TmdbClient.catalog(exploreType, exploreCategory, nextPage, genreId, apiKey, exploreYearPeriod).filter { it.posterPath != null } }.onSuccess { items -> val filteredItems = items.filter { yearMatches(it.year, exploreYearPeriod) }; val newItems = filteredItems.filter { candidate -> exploreResults.none { it.id == candidate.id && it.type == candidate.type } }; exploreResults = exploreResults + newItems; explorePage = nextPage; exploreCanLoadMore = items.size >= 20 }.onFailure { exploreError = it.message ?: "Falha ao carregar mais títulos." }; exploreLoading = false } }, modifier = Modifier.fillMaxWidth(), enabled = !exploreLoading) { if (exploreLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Carregar mais títulos") }
                                             }
                                             if (exploreError.isNotBlank()) item { Text(exploreError, color = Color(0xFFFF8A8A), fontSize = 11.sp) }
                                         }
@@ -1327,7 +1327,7 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.height(8.dp))
                                 var searchPeriodMenu by remember { mutableStateOf(false) }
                                 Box(Modifier.fillMaxWidth()) {
-                                    OutlinedButton(onClick = { searchPeriodMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("Período: $searchYearPeriod  ▾") }
+                                    Button(onClick = { searchPeriodMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("Período: $searchYearPeriod  ▾") }
                                     DropdownMenu(expanded = searchPeriodMenu, onDismissRequest = { searchPeriodMenu = false }) {
                                         listOf("Todos", "2020–atual", "2010–2019", "2000–2009", "1990–1999", "1980–1989", "Antes de 1980").forEach { period -> DropdownMenuItem(text = { Text(period) }, onClick = { searchYearPeriod = period; searchPeriodMenu = false }) }
                                     }
@@ -1384,7 +1384,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             }
                                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                                TextButton(onClick = { returnFromDetails() }) { Text("← Voltar") }
+                                                Button(onClick = { returnFromDetails() }) { Text("← Voltar") }
                                                 Text("DETALHES", color = Purple, fontWeight = FontWeight.Bold)
                                             }
                                             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
@@ -1523,7 +1523,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             }
                                             Spacer(Modifier.height(12.dp))
-                                            OutlinedButton(
+                                            Button(
                                                 onClick = {
                                                     if (!sharingRecommendation) {
                                                         sharingRecommendation = true
@@ -1547,7 +1547,7 @@ class MainActivity : ComponentActivity() {
                                                 },
                                                 modifier = Modifier.fillMaxWidth(),
                                                 enabled = !sharingRecommendation,
-                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC29AFF))
+                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF5E35B1), contentColor = Color.White)
                                             ) {
                                                 if (sharingRecommendation) {
                                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -1727,9 +1727,9 @@ class MainActivity : ComponentActivity() {
                                                                     Text("${watchedInSeason}/${episodeList.length()} episódios • ${season.optString("airDate")}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                                                     Text(seasonLabel, color = seasonAccent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp)
                                                                 }
-                                                                TextButton(onClick = { seasonExpanded = !seasonExpanded }) { Text(if (seasonExpanded) "Recolher" else "Episódios", color = Color.White, fontWeight = FontWeight.Bold) }
+                                                                Button(onClick = { seasonExpanded = !seasonExpanded }) { Text(if (seasonExpanded) "Recolher" else "Episódios", color = Color.White, fontWeight = FontWeight.Bold) }
                                                                 Box {
-                                                                    TextButton(onClick = { seasonMenu = true }) { Text("Status", color = Color.White, fontWeight = FontWeight.Bold) }
+                                                                    Button(onClick = { seasonMenu = true }) { Text("Status", color = Color.White, fontWeight = FontWeight.Bold) }
                                                                     DropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false }) {
                                                                         listOf("WATCHLIST" to "Quero assistir", "WATCHING" to "Tô assistindo", "WATCHED" to "Já assisti").forEach { (newStatus, label) ->
                                                                             DropdownMenuItem(text = { Text(label, color = Color.White, fontWeight = FontWeight.Bold) }, onClick = {
@@ -1816,10 +1816,10 @@ class MainActivity : ComponentActivity() {
                                     }
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Text("RECOMENDAÇÕES PARA VOCÊ", color = Purple, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
-                                        TextButton(onClick = { showIntelligenceResetDialog = true }) {
+                                        Button(onClick = { showIntelligenceResetDialog = true }) {
                                             Text("Reiniciar", color = Muted, fontSize = 10.sp)
                                         }
-                                        TextButton(onClick = { intelligenceRefreshToken++ }, enabled = !intelligenceLoading) {
+                                        Button(onClick = { intelligenceRefreshToken++ }, enabled = !intelligenceLoading) {
                                             Text(if (intelligenceLoading) "Atualizando..." else "Atualizar", color = Purple, fontSize = 10.sp)
                                         }
                                     }
@@ -1831,7 +1831,7 @@ class MainActivity : ComponentActivity() {
                                                 Text("Isso apagará somente os sinais de Gostei, Não é para mim e Já conheço usados pelo Intelligence. Sua Minha Lista, avaliações, favoritos e progresso continuarão intactos.")
                                             },
                                             confirmButton = {
-                                                TextButton(onClick = {
+                                                Button(onClick = {
                                                     intelligenceFeedback = emptySet()
                                                     intelligenceFeedbackMeta = emptySet()
                                                     prefs.edit()
@@ -1843,7 +1843,7 @@ class MainActivity : ComponentActivity() {
                                                 }) { Text("Reiniciar", color = Purple) }
                                             },
                                             dismissButton = {
-                                                TextButton(onClick = { showIntelligenceResetDialog = false }) {
+                                                Button(onClick = { showIntelligenceResetDialog = false }) {
                                                     Text("Cancelar", color = Muted)
                                                 }
                                             },
@@ -1857,23 +1857,23 @@ class MainActivity : ComponentActivity() {
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         listOf("Todos", "Filmes", "Séries").forEach { option ->
-                                            FilterChip(
+                                            CineFilterChip(
                                                 selected = intelligenceMediaFilter == option,
                                                 onClick = { intelligenceMediaFilter = option },
                                                 label = { Text(option, fontSize = 10.sp) }
                                             )
                                         }
-                                        FilterChip(
+                                        CineFilterChip(
                                             selected = intelligenceAffinityOnly,
                                             onClick = { intelligenceAffinityOnly = !intelligenceAffinityOnly },
                                             label = { Text("Só afinidade", fontSize = 10.sp) }
                                         )
-                                        FilterChip(
+                                        CineFilterChip(
                                             selected = intelligenceHighlyRatedOnly,
                                             onClick = { intelligenceHighlyRatedOnly = !intelligenceHighlyRatedOnly },
                                             label = { Text("Nota 7+", fontSize = 10.sp) }
                                         )
-                                        FilterChip(
+                                        CineFilterChip(
                                             selected = intelligenceRecentOnly,
                                             onClick = { intelligenceRecentOnly = !intelligenceRecentOnly },
                                             label = { Text("2020+", fontSize = 10.sp) }
@@ -1881,7 +1881,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     if (intelligenceMediaFilter != "Todos" || intelligenceAffinityOnly || intelligenceHighlyRatedOnly || intelligenceRecentOnly) {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                            TextButton(onClick = {
+                                            Button(onClick = {
                                                 intelligenceMediaFilter = "Todos"
                                                 intelligenceAffinityOnly = false
                                                 intelligenceHighlyRatedOnly = false
@@ -1902,16 +1902,16 @@ class MainActivity : ComponentActivity() {
                                             }, color = Muted, fontSize = 12.sp)
                                             Spacer(Modifier.height(12.dp))
                                             if (apiKey.isBlank()) {
-                                                OutlinedButton(onClick = { showKey = true }) { Text("Configurar TMDB") }
+                                                Button(onClick = { showKey = true }) { Text("Configurar TMDB") }
                                             } else {
-                                                OutlinedButton(onClick = { intelligenceRefreshToken++ }, enabled = !intelligenceLoading) { Text("Tentar novamente") }
+                                                Button(onClick = { intelligenceRefreshToken++ }, enabled = !intelligenceLoading) { Text("Tentar novamente") }
                                             }
                                         }
                                         else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                                             if (intelligenceError.isNotBlank()) item {
                                                 Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                                     Text(intelligenceError, color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                                                    TextButton(onClick = { intelligenceRefreshToken++ }, enabled = !intelligenceLoading) { Text("Tentar", color = Purple, fontSize = 10.sp) }
+                                                    Button(onClick = { intelligenceRefreshToken++ }, enabled = !intelligenceLoading) { Text("Tentar", color = Purple, fontSize = 10.sp) }
                                                 }
                                             }
                                             if (visibleIntelligenceItems.isEmpty()) item {
@@ -1949,7 +1949,7 @@ class MainActivity : ComponentActivity() {
                                                         val feedbackKey = "${recommendation.item.type}:${recommendation.item.id}"
                                                         val currentFeedback = intelligenceFeedbackMap[feedbackKey]
                                                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                            TextButton(
+                                                            Button(
                                                                 onClick = {
                                                                     updateIntelligenceFeedback(
                                                                         recommendation.item,
@@ -1958,7 +1958,7 @@ class MainActivity : ComponentActivity() {
                                                                 },
                                                                 contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
                                                             ) { Text(if (currentFeedback == "LIKE") "Gostei ✓" else "Gostei", color = if (currentFeedback == "LIKE") Purple else Muted, fontSize = 9.sp) }
-                                                            TextButton(
+                                                            Button(
                                                                 onClick = {
                                                                     updateIntelligenceFeedback(
                                                                         recommendation.item,
@@ -1967,7 +1967,7 @@ class MainActivity : ComponentActivity() {
                                                                 },
                                                                 contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
                                                             ) { Text(if (currentFeedback == "DISLIKE") "Não é para mim ✓" else "Não é para mim", color = if (currentFeedback == "DISLIKE") Purple else Muted, fontSize = 9.sp) }
-                                                            TextButton(
+                                                            Button(
                                                                 onClick = {
                                                                     updateIntelligenceFeedback(
                                                                         recommendation.item,
@@ -2023,7 +2023,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        TextButton(onClick = { filter = lastNormalListFilter }) { Text("← Voltar para minha lista", color = Purple) }
+                                        Button(onClick = { filter = lastNormalListFilter }) { Text("← Voltar para minha lista", color = Purple) }
                                     }
                                     Text("FRANQUIAS DA MINHA LISTA", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     LazyRow(
@@ -2031,7 +2031,7 @@ class MainActivity : ComponentActivity() {
                                         modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 3.dp)
                                     ) {
                                         items(listOf("Em andamento", "Concluídas", "Ignoradas")) { option ->
-                                            FilterChip(
+                                            CineFilterChip(
                                                 selected = franchiseView == option,
                                                 onClick = { franchiseView = option },
                                                 label = { Text(option, fontSize = 10.sp) }
@@ -2088,7 +2088,7 @@ class MainActivity : ComponentActivity() {
                                                             fontWeight = FontWeight.Bold,
                                                             modifier = Modifier.weight(1f)
                                                         )
-                                                        TextButton(
+                                                        Button(
                                                             onClick = { setFranchiseIgnored(group.first, !ignored) },
                                                             contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
                                                         ) {
@@ -2137,7 +2137,7 @@ class MainActivity : ComponentActivity() {
                                                                 Text(part.title, color = TextMain, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2)
                                                                 Text(part.year.ifBlank { "Ano indisponível" }, color = Muted, fontSize = 9.sp)
                                                                 if (saved == null) {
-                                                                    OutlinedButton(
+                                                                    Button(
                                                                         onClick = {
                                                                             lifecycleScope.launch {
                                                                                 if (dao.findByTmdbId(part.id, "movie") == null) {
@@ -2177,7 +2177,7 @@ class MainActivity : ComponentActivity() {
                                 } else {
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                                     items(listOf("Quero assistir", "Tô assistindo", "Já assisti")) { statusOption ->
-                                        FilterChip(
+                                        CineFilterChip(
                                             selected = filter == statusOption,
                                             onClick = { lastNormalListFilter = statusOption; filter = statusOption },
                                             label = { Text(statusOption, fontSize = 11.sp) }
@@ -2186,13 +2186,13 @@ class MainActivity : ComponentActivity() {
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                                     Text("Categoria:", color = Muted, fontSize = 12.sp)
-                                    listOf("FILMES", "SÉRIES").forEach { item -> FilterChip(selected = categoryFilter == item, onClick = { categoryFilter = item; yearFilter = "Todos" }, label = { Text(item, fontSize = 11.sp) }) }
+                                    listOf("FILMES", "SÉRIES").forEach { item -> CineFilterChip(selected = categoryFilter == item, onClick = { categoryFilter = item; yearFilter = "Todos" }, label = { Text(item, fontSize = 11.sp) }) }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                     var yearMenu by remember { mutableStateOf(false) }
                                     var sortMenu by remember { mutableStateOf(false) }
                                     Box {
-                                        OutlinedButton(onClick = { yearMenu = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("Ano: $yearFilter", fontSize = 11.sp) }
+                                        Button(onClick = { yearMenu = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("Ano: $yearFilter", fontSize = 11.sp) }
                                         DropdownMenu(expanded = yearMenu, onDismissRequest = { yearMenu = false }) {
                                             (listOf("Todos") + availableYears.map { it.toString() }).forEach { year ->
                                                 DropdownMenuItem(text = { Text(year) }, onClick = { yearFilter = year; yearMenu = false })
@@ -2200,7 +2200,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     Box(Modifier.weight(1f)) {
-                                        OutlinedButton(onClick = { sortMenu = true }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) { Text("Ordenar: $sortMode", fontSize = 11.sp, maxLines = 1) }
+                                        Button(onClick = { sortMenu = true }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) { Text("Ordenar: $sortMode", fontSize = 11.sp, maxLines = 1) }
                                         DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
                                             listOf("Manual", "A–Z", "Ano (mais recente)", "Inclusão (mais recente)", "Inclusão (mais antiga)").forEach { mode ->
                                                 DropdownMenuItem(text = { Text(mode) }, onClick = { sortMode = mode; sortMenu = false })
@@ -2406,7 +2406,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                         Spacer(Modifier.height(18.dp))
                                         Button(onClick = { roulettePick = all.filter { it.status != "WATCHED" }.randomOrNull() ?: all.randomOrNull(); if (roulettePick == null) message = "Adicione títulos à coleção primeiro." }, modifier = Modifier.fillMaxWidth()) { Text("Sortear título") }
-                                        TextButton(onClick = { navigateTo("Buscar") }) { Text("Adicionar mais títulos") }
+                                        Button(onClick = { navigateTo("Buscar") }) { Text("Adicionar mais títulos") }
                                     }
                                 }
                                 Spacer(Modifier.weight(1f))
@@ -2417,7 +2417,7 @@ class MainActivity : ComponentActivity() {
                                 Text("Escolha um título da sua coleção para destacar.", color = Muted, fontSize = 12.sp)
                                 var featuredMenu by remember { mutableStateOf(false) }
                                 Box {
-                                    OutlinedButton(onClick = { featuredMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Button(onClick = { featuredMenu = true }, modifier = Modifier.fillMaxWidth()) {
                                         Text(featuredTitle.ifBlank { "Escolher título em destaque" }, maxLines = 1)
                                     }
                                     DropdownMenu(expanded = featuredMenu, onDismissRequest = { featuredMenu = false }) {
@@ -2524,19 +2524,19 @@ class MainActivity : ComponentActivity() {
                                 Divider(color = Muted.copy(alpha = .25f))
                                 Text("TRÊS CENAS PARA SUA INDICAÇÃO", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Text("Ao gerar uma indicação, o CineVerso permite escolher primeiro um banner horizontal no Google Imagens e depois três capturas reais de cenas. As imagens selecionadas são usadas temporariamente na composição; não são adicionadas à galeria nem substituídas por pôsteres ou artes promocionais.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
-                                OutlinedButton(
+                                Button(
                                     onClick = { backupExportPicker.launch("cineverso-backup-${java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT).format(java.util.Date())}.json") },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("Exportar backup completo") }
-                                OutlinedButton(
+                                Button(
                                     onClick = { backupImportPicker.launch(arrayOf("application/json", "text/*")) },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("Restaurar backup") }
                                 Text("Inclui coleção, notas, status, progresso por episódio, favoritos, preferências e aprendizado do Intelligence. A restauração mescla os registros com os dados existentes, sem apagar sua coleção. A chave da API não é incluída.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
                                 Text("ALERTAS DE ESTREIAS E EPISÓDIOS", color = palette.third, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Text("O CineVerso verifica a cada 12 horas os próximos episódios das séries marcadas como Tô assistindo e as estreias dos filmes em Quero assistir. Os avisos de episódios cobrem hoje e os próximos dois dias; os de filmes, os próximos sete dias. As datas dependem das informações disponíveis no TMDB.", color = Muted, fontSize = 12.sp)
-                                OutlinedButton(onClick = { if (android.os.Build.VERSION.SDK_INT >= 33) notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }, modifier = Modifier.fillMaxWidth()) { Text("Ativar permissão de notificações") }
-                                OutlinedButton(onClick = {
+                                Button(onClick = { if (android.os.Build.VERSION.SDK_INT >= 33) notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }, modifier = Modifier.fillMaxWidth()) { Text("Ativar permissão de notificações") }
+                                Button(onClick = {
                                     val request = OneTimeWorkRequestBuilder<EpisodeAlertWorker>()
                                         .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                                         .build()
@@ -2781,20 +2781,20 @@ class MainActivity : ComponentActivity() {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                         if (rouletteMode == "LIST") {
                                             Button(onClick = { rouletteMode = "LIST"; rouletteSuggestion = null }, modifier = Modifier.weight(1f)) { Text("Minha lista") }
-                                            OutlinedButton(onClick = { rouletteMode = "DISCOVER"; rouletteSuggestion = null }, modifier = Modifier.weight(1f)) { Text("Descobrir") }
+                                            Button(onClick = { rouletteMode = "DISCOVER"; rouletteSuggestion = null }, modifier = Modifier.weight(1f)) { Text("Descobrir") }
                                         } else {
-                                            OutlinedButton(onClick = { rouletteMode = "LIST"; rouletteSuggestion = null }, modifier = Modifier.weight(1f)) { Text("Minha lista") }
+                                            Button(onClick = { rouletteMode = "LIST"; rouletteSuggestion = null }, modifier = Modifier.weight(1f)) { Text("Minha lista") }
                                             Button(onClick = { rouletteMode = "DISCOVER"; rouletteSuggestion = null }, modifier = Modifier.weight(1f)) { Text("Descobrir") }
                                         }
                                     }
                                     Text(if (rouletteMode == "LIST") "Títulos da sua coleção que ainda não foram assistidos." else "Catálogo completo do TMDB: sorteio em páginas aleatórias, sem ficar preso aos títulos em alta." , color = Muted, fontSize = 11.sp)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        FilterChip(selected = rouletteType == "movie", onClick = { rouletteType = "movie"; rouletteGenre = "Todos"; rouletteSuggestion = null; rouletteCarouselItems = emptyList() }, enabled = !rouletteSpinning, label = { Text("Filme") })
-                                        FilterChip(selected = rouletteType == "tv", onClick = { rouletteType = "tv"; rouletteGenre = "Todos"; rouletteSuggestion = null; rouletteCarouselItems = emptyList() }, enabled = !rouletteSpinning, label = { Text("Série") })
+                                        CineFilterChip(selected = rouletteType == "movie", onClick = { rouletteType = "movie"; rouletteGenre = "Todos"; rouletteSuggestion = null; rouletteCarouselItems = emptyList() }, enabled = !rouletteSpinning, label = { Text("Filme") })
+                                        CineFilterChip(selected = rouletteType == "tv", onClick = { rouletteType = "tv"; rouletteGenre = "Todos"; rouletteSuggestion = null; rouletteCarouselItems = emptyList() }, enabled = !rouletteSpinning, label = { Text("Série") })
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                         Box(Modifier.weight(1f)) {
-                                            OutlinedButton(onClick = { rouletteYearMenu = true }, modifier = Modifier.fillMaxWidth(), enabled = !rouletteSpinning) { Text("Ano: $rouletteYear") }
+                                            Button(onClick = { rouletteYearMenu = true }, modifier = Modifier.fillMaxWidth(), enabled = !rouletteSpinning) { Text("Ano: $rouletteYear") }
                                             DropdownMenu(expanded = rouletteYearMenu, onDismissRequest = { rouletteYearMenu = false }) {
                                                 listOf("Todos", "2020–atual", "2010–2019", "2000–2009", "1990–1999", "1980–1989", "Antes de 1980").forEach { period -> DropdownMenuItem(text = { Text(period) }, onClick = { rouletteYear = period; rouletteSuggestion = null; rouletteYearMenu = false }) }
                                             }
@@ -2802,7 +2802,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     if (rouletteMode == "DISCOVER") {
                                         Box {
-                                            OutlinedButton(onClick = { rouletteGenreMenu = true }, modifier = Modifier.fillMaxWidth(), enabled = !rouletteSpinning) {
+                                            Button(onClick = { rouletteGenreMenu = true }, modifier = Modifier.fillMaxWidth(), enabled = !rouletteSpinning) {
                                                 Text("Gênero: $rouletteGenre  ▾")
                                             }
                                             DropdownMenu(expanded = rouletteGenreMenu, onDismissRequest = { rouletteGenreMenu = false }) {
@@ -2888,7 +2888,7 @@ class MainActivity : ComponentActivity() {
                         },
                         confirmButton = {
                             if (rouletteSuggestion != null && !rouletteSpinning) {
-                                TextButton(onClick = {
+                                Button(onClick = {
                                     val picked = rouletteSuggestion!!
                                     detailItem = picked
                                     detailReturnPage = "Início"
@@ -2903,13 +2903,13 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }) { Text("Ver detalhes") }
                             } else {
-                                TextButton(enabled = !rouletteSpinning && (rouletteMode == "DISCOVER" || options.isNotEmpty()), onClick = {
+                                Button(enabled = !rouletteSpinning && (rouletteMode == "DISCOVER" || options.isNotEmpty()), onClick = {
                                     startRoulette()
                                 }) { Text(if (rouletteSpinning) "Girando..." else "GIRAR A ROLETA") }
                             }
                         },
                         dismissButton = {
-                            TextButton(onClick = {
+                            Button(onClick = {
                                 if (!rouletteSpinning) {
                                     if (rouletteSuggestion != null) rouletteSuggestion = null else showRouletteDialog = false
                                 }
@@ -2928,19 +2928,19 @@ class MainActivity : ComponentActivity() {
                             OutlinedTextField(value = totalEpisodesInput, onValueChange = { totalEpisodesInput = it.filter(Char::isDigit).take(4) }, label = { Text("Total de episódios") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                             OutlinedTextField(value = watchedEpisodesInput, onValueChange = { watchedEpisodesInput = it.filter(Char::isDigit).take(4) }, label = { Text("Episódios assistidos") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                         } },
-                        confirmButton = { TextButton(onClick = {
+                        confirmButton = { Button(onClick = {
                             val total = totalEpisodesInput.toIntOrNull()?.coerceAtLeast(0) ?: 0
                             val watched = (watchedEpisodesInput.toIntOrNull() ?: 0).coerceIn(0, if (total > 0) total else 9999)
                             lifecycleScope.launch { dao.update(series.copy(totalSeasons = seasonInput.toIntOrNull()?.coerceAtLeast(0) ?: 0, totalEpisodes = total, watchedEpisodes = watched)) }
                             editingSeries = null
                         }) { Text("Salvar") } },
-                        dismissButton = { TextButton(onClick = { editingSeries = null }) { Text("Cancelar") } })
+                        dismissButton = { Button(onClick = { editingSeries = null }) { Text("Cancelar") } })
                 }
                 if (showKey) {
                     AlertDialog(onDismissRequest = { showKey = false }, title = { Text("Credencial da API TMDB") },
                         text = { Column { Text("Cole a API Read Access Token (Bearer) ou a API Key v3. Ambas ficam em themoviedb.org/settings/api."); Spacer(Modifier.height(8.dp)); OutlinedTextField(value = apiKey, onValueChange = { apiKey = it.trim() }, label = { Text("Token Bearer ou API Key v3") }, singleLine = true) } },
-                        confirmButton = { TextButton(onClick = { prefs.edit().putString("tmdb_key", apiKey.trim()).apply(); showKey = false; message = "Chave salva neste aparelho." }) { Text("Salvar") } },
-                        dismissButton = { TextButton(onClick = { showKey = false }) { Text("Cancelar") } })
+                        confirmButton = { Button(onClick = { prefs.edit().putString("tmdb_key", apiKey.trim()).apply(); showKey = false; message = "Chave salva neste aparelho." }) { Text("Salvar") } },
+                        dismissButton = { Button(onClick = { showKey = false }) { Text("Cancelar") } })
                 }
             }
         }
@@ -3017,15 +3017,41 @@ private fun ExploreMediaCard(item: TmdbResult, savedMedia: MediaItem?, modifier:
     }
 }
 @Composable
+private fun CineFilterChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    label: @Composable () -> Unit
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        enabled = enabled,
+        label = label,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = Color(0xFF292039),
+            labelColor = TextMain,
+            selectedContainerColor = Purple,
+            selectedLabelColor = Color.White,
+            disabledContainerColor = Color(0xFF211A2D),
+            disabledLabelColor = Muted.copy(alpha = 0.55f)
+        ),
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Purple else Color(0xFF59416F))
+    )
+}
+
+@Composable
 private fun ListToggleButton(inList: Boolean, onClick: () -> Unit) {
-    if (inList) {
-        OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().height(32.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC29AFF))) {
-            Text("NA MINHA LISTA", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        }
-    } else {
-        OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().height(32.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
-            Text("+ MINHA LISTA", fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        }
+    Button(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(32.dp),
+        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (inList) Color(0xFF5E35B1) else Color(0xFF8B4DDB),
+            contentColor = Color.White
+        )
+    ) {
+        Text(if (inList) "NA MINHA LISTA" else "+ MINHA LISTA", fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -3048,7 +3074,7 @@ private fun CompactMediaCard(media: MediaItem, modifier: Modifier = Modifier, on
         Text(media.year.ifBlank { "Ano indisponível" }, color = Muted, fontSize = 10.sp, maxLines = 1)
         Text(tmdbRatingLabel(media.tmdbVoteAverage), color = Color(0xFFFFD166), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         if (media.personalRating > 0) Text("SUA NOTA • ${media.personalRating}/10", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-        TextButton(onClick = onRemove, contentPadding = PaddingValues(0.dp), modifier = Modifier.height(30.dp)) { Text("Remover da lista", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+        Button(onClick = onRemove, contentPadding = PaddingValues(0.dp), modifier = Modifier.height(30.dp)) { Text("Remover da lista", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
     }
 }
 
@@ -3097,15 +3123,15 @@ private fun MediaCard(media: MediaItem, favorite: Boolean, onFavorite: () -> Uni
                 Text(tmdbRatingLabel(media.tmdbVoteAverage), color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 if (media.personalRating > 0) Text("SUA NOTA • ${media.personalRating}/10", color = Purple, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 if (media.overview.isNotBlank()) Text(media.overview, color = Muted, fontSize = 12.sp, maxLines = 3, modifier = Modifier.padding(top = 4.dp))
-                TextButton(onClick = onFavorite, contentPadding = PaddingValues(0.dp)) { Text(if (favorite) "♥ Favorito" else "♡ Favoritar", color = Purple) }
+                Button(onClick = onFavorite, contentPadding = PaddingValues(0.dp)) { Text(if (favorite) "♥ Favorito" else "♡ Favoritar", color = Purple) }
             }
         }
         if (media.mediaType == "tv") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("T${media.totalSeasons} • ${media.watchedEpisodes}${if (media.totalEpisodes > 0) "/${media.totalEpisodes}" else ""} episódios", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = onEditProgress) { Text("Editar") }
-                TextButton(onClick = { onProgress(-1) }, enabled = media.watchedEpisodes > 0) { Text("−") }
-                TextButton(onClick = { onProgress(1) }) { Text("+1") }
+                Button(onClick = onEditProgress) { Text("Editar") }
+                Button(onClick = { onProgress(-1) }, enabled = media.watchedEpisodes > 0) { Text("−") }
+                Button(onClick = { onProgress(1) }) { Text("+1") }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3119,15 +3145,15 @@ private fun MediaCard(media: MediaItem, favorite: Boolean, onFavorite: () -> Uni
             Text(statusLabel, color = Purple, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp,
                 modifier = Modifier.background(Night, RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 6.dp))
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onDelete, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Excluir", color = Muted, fontSize = 11.sp) }
+            Button(onClick = onDelete, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Excluir", color = Muted, fontSize = 11.sp) }
         }
         if (showStatusActions) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(onClick = { onStatus("WATCHLIST") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp)) { Text("Quero assistir", fontSize = 10.sp) }
+                Button(onClick = { onStatus("WATCHLIST") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7846C8), contentColor = Color.White)) { Text("Quero assistir", fontSize = 10.sp) }
                 if (media.mediaType == "tv") {
-                    Button(onClick = { onStatus("WATCHING") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp)) { Text("Tô assistindo", fontSize = 10.sp) }
+                    Button(onClick = { onStatus("WATCHING") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF276A9B), contentColor = Color.White)) { Text("Tô assistindo", fontSize = 10.sp) }
                 }
-                Button(onClick = { onStatus("WATCHED") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp)) { Text("Já assisti", fontSize = 10.sp) }
+                Button(onClick = { onStatus("WATCHED") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 7.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF247653), contentColor = Color.White)) { Text("Já assisti", fontSize = 10.sp) }
             }
         }
     }
