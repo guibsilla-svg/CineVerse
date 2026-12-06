@@ -1440,11 +1440,11 @@ class MainActivity : ComponentActivity() {
                                                         contentScale = ContentScale.Crop
                                                     )
                                                     Box(Modifier.fillMaxWidth().height(205.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE100D17)))))
-                                                    TmdbRatingBadge(selectedTitle.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
                                                     Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                         Text("EXPERIÊNCIA CINEMATOGRÁFICA", color = Color(0xFFD0B2FF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                                                         Text(selectedTitle.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
                                                         Text("${if (selectedTitle.type == "tv") "SÉRIE" else "FILME"}  •  ${selectedTitle.year}", color = Color.White.copy(alpha = .88f), fontSize = 11.sp)
+                                                         TmdbRatingLine(selectedTitle.tmdbVoteAverage)
                                                     }
                                                 }
                                             }
@@ -1468,11 +1468,11 @@ class MainActivity : ComponentActivity() {
                                                             modifier = Modifier.fillMaxSize(),
                                                             contentScale = ContentScale.Fit
                                                         )
-                                                        TmdbRatingBadge(selectedTitle.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
                                                     }
                                                 }
                                                 Column(Modifier.weight(1f)) {
                                                     Text(selectedTitle.title, color = TextMain, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                                     TmdbRatingLine(selectedTitle.tmdbVoteAverage)
                                                     Text("${if (selectedTitle.type == "tv") "Série" else "Filme"} • ${selectedTitle.year}", color = Muted)
                                                     if (selectedTitle.type == "movie") {
                                                         val minutes = detailRuntimeMinutes
@@ -2028,10 +2028,10 @@ class MainActivity : ComponentActivity() {
                                                             modifier = Modifier.fillMaxSize().background(Night, RoundedCornerShape(8.dp)),
                                                             contentScale = ContentScale.Crop
                                                         )
-                                                        TmdbRatingBadge(recommendation.item.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
                                                     }
                                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                         Text(recommendation.item.title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2, minLines = 2)
+                                                         TmdbRatingLine(recommendation.item.tmdbVoteAverage)
                                                         Text("${if (recommendation.item.type == "tv") "Série" else "Filme"} • ${recommendation.item.year}", color = Muted, fontSize = 10.sp, maxLines = 1)
                                                         Text("${if (recommendation.personalized) "AFINIDADE" else "RELEVÂNCIA"} • ${recommendation.score}%", color = Purple, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
                                                         recommendation.reasons.forEach { reason ->
@@ -2455,7 +2455,6 @@ class MainActivity : ComponentActivity() {
                                                         modifier = Modifier.fillMaxSize(),
                                                         contentScale = ContentScale.Crop
                                                     )
-                                                    TmdbRatingBadge(media.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
                                                 }
                                                 Column(
                                                     Modifier.weight(1f).clickable {
@@ -2473,6 +2472,7 @@ class MainActivity : ComponentActivity() {
                                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                                 ) {
                                                     Text(media.title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2, minLines = 2)
+                                                     TmdbRatingLine(media.tmdbVoteAverage)
                                                     Text("${if (media.mediaType == "tv") "Série" else "Filme"} • ${media.year}", color = Muted, fontSize = 10.sp, maxLines = 1)
                                                     Text(
                                                         when (media.status) { "WATCHED" -> "✓ JÁ ASSISTI"; "WATCHING" -> "TÔ ASSISTINDO"; else -> "QUERO ASSISTIR" },
@@ -2786,7 +2786,6 @@ class MainActivity : ComponentActivity() {
                                                         )
                                                     )
                                                 )
-                                                TmdbRatingBadge(heroTitle.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
                                                 Column(
                                                     Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp),
                                                     verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -2797,6 +2796,7 @@ class MainActivity : ComponentActivity() {
                                                         fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp
                                                     )
                                                     Text(heroTitle.title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
+                                                     TmdbRatingLine(heroTitle.tmdbVoteAverage)
                                                     Text(
                                                         "${if (heroTitle.type == "tv") "Série" else "Filme"} • ${heroTitle.year.ifBlank { "Ano indisponível" }}",
                                                         color = Color.White.copy(alpha = .88f), fontSize = 11.sp
@@ -3172,26 +3172,11 @@ private fun exploreGenres(type: String): List<Pair<String, Int?>> = if (type == 
 
 
 @Composable
-private fun TmdbRatingBadge(value: Double, modifier: Modifier = Modifier) {
+private fun TmdbRatingLine(value: Double, modifier: Modifier = Modifier) {
     if (value > 0.0) {
-        Box(
-            modifier.padding(4.dp).size(42.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                "★",
-                color = Color(0xFFFFC928),
-                fontSize = 38.sp,
-                lineHeight = 38.sp,
-                modifier = Modifier.align(Alignment.Center)
-            )
-            Text(
-                "%.1f".format(java.util.Locale("pt", "BR"), value.coerceIn(0.0, 10.0)),
-                color = Color(0xFF241A00),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Black,
-                maxLines = 1
-            )
+        Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("★", color = Color(0xFFFFC928), fontSize = 16.sp, lineHeight = 18.sp)
+            Text("%.1f".format(java.util.Locale("pt", "BR"), value.coerceIn(0.0, 10.0)), color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -3207,7 +3192,6 @@ private fun ExploreMediaCard(item: TmdbResult, savedMedia: MediaItem?, modifier:
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
-                TmdbRatingBadge(item.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
             }
         } else {
             Box(Modifier.fillMaxWidth().height(150.dp).background(Panel, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
@@ -3215,6 +3199,7 @@ private fun ExploreMediaCard(item: TmdbResult, savedMedia: MediaItem?, modifier:
             }
         }
         Text(item.title, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2, minLines = 2)
+         TmdbRatingLine(item.tmdbVoteAverage)
         Text(item.year.ifBlank { "Ano indisponível" }, color = Muted, fontSize = 10.sp, maxLines = 1)
         if (savedMedia != null) {
             val label = when (savedMedia.status) {
@@ -3317,7 +3302,6 @@ private fun RecommendationCard(item: TmdbResult, onOpen: () -> Unit) {
         if (!item.posterPath.isNullOrBlank()) {
             Box(Modifier.fillMaxWidth().height(166.dp)) {
                 AsyncImage(model = "https://image.tmdb.org/t/p/w342" + item.posterPath, contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                TmdbRatingBadge(item.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
             }
         } else {
             Box(Modifier.fillMaxWidth().height(166.dp).background(Panel, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
@@ -3335,12 +3319,12 @@ private fun SearchCard(item: TmdbResult, onOpen: () -> Unit) {
         if (!item.posterPath.isNullOrBlank()) {
             Box(Modifier.width(58.dp).height(84.dp)) {
                 AsyncImage(model = "https://image.tmdb.org/t/p/w185${item.posterPath}", contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                TmdbRatingBadge(item.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
             }
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(item.title, color = TextMain, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2)
+             TmdbRatingLine(item.tmdbVoteAverage)
             Text("${if (item.type == "tv") "Série" else "Filme"} • ${item.year.ifBlank { "Ano indisponível" }}", color = Muted, fontSize = 12.sp, maxLines = 1)
             if (item.overview.isNotBlank()) Text(item.overview, color = Muted, fontSize = 11.sp, maxLines = 3)
         }
@@ -3357,12 +3341,12 @@ private fun MediaCard(media: MediaItem, favorite: Boolean, onFavorite: () -> Uni
             if (!media.posterPath.isNullOrBlank()) {
                 Box(Modifier.width(76.dp).height(112.dp)) {
                     AsyncImage(model = "https://image.tmdb.org/t/p/w342${media.posterPath}", contentDescription = media.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    TmdbRatingBadge(media.tmdbVoteAverage, Modifier.align(Alignment.TopEnd))
                 }
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(media.title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 2, minLines = 2)
+                 TmdbRatingLine(media.tmdbVoteAverage)
                 Text("${if (media.mediaType == "tv") "Série" else "Filme"} • ${media.year}", color = Muted, fontSize = 12.sp, maxLines = 1)
                 if (media.personalRating > 0) Text("SUA NOTA • ${media.personalRating}/10", color = Purple, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 if (media.overview.isNotBlank()) Text(media.overview, color = Muted, fontSize = 12.sp, maxLines = 3, modifier = Modifier.padding(top = 4.dp))
