@@ -2951,7 +2951,6 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth()
-                                .background(Panel)
                                 .padding(horizontal = 8.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
