@@ -1230,11 +1230,6 @@ class MainActivity : ComponentActivity() {
                             "Explorar" -> {
                                 Column(Modifier.weight(1f)) {
                                     if (exploreHeaderVisible) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        CineFilterChip(selected = exploreType == "movie", onClick = { exploreType = "movie" }, label = { Text("Filmes") })
-                                        CineFilterChip(selected = exploreType == "tv", onClick = { exploreType = "tv" }, label = { Text("Séries") })
-                                    }
-                                    Spacer(Modifier.height(8.dp))
                                     OutlinedTextField(
                                         value = exploreQuery,
                                         onValueChange = { exploreQuery = it },
@@ -1245,32 +1240,103 @@ class MainActivity : ComponentActivity() {
                                             if (exploreQuery.isNotEmpty()) Button(onClick = { exploreQuery = "" }) { Text("Limpar") }
                                         },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(15.dp)
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = Purple,
+                                            unfocusedBorderColor = PurpleSecondary,
+                                            focusedContainerColor = ThemeVariant,
+                                            unfocusedContainerColor = ThemeVariant
+                                        )
                                     )
-                                    Spacer(Modifier.height(8.dp))
+                                    Spacer(Modifier.height(10.dp))
                                     Text(if (exploreQuery.isBlank()) "DESCUBRA MAIS" else "RESULTADOS DA BUSCA", color = Purple, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, letterSpacing = 1.sp)
-                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Spacer(Modifier.height(7.dp))
+                                    Row(
+                                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
                                         listOf("Em alta" to "trending", "Populares" to "popular", "Mais bem avaliados" to "top_rated", "Em breve" to "upcoming", "Franquias" to "franchises").forEach { (label, value) ->
-                                            CineFilterChip(selected = exploreCategory == value, onClick = { if (value == "franchises" && exploreCategory != "franchises") { previousExploreCategory = exploreCategory; exploreFranchises = emptyList(); exploreFranchisePage = 0; exploreFranchisesCanLoadMore = true }; exploreCategory = value; selectedExploreFranchise = null; exploreCatalogLoadedKey = "" }, label = { Text(label, fontSize = 9.sp) })
+                                            val selected = exploreCategory == value
+                                            Card(
+                                                onClick = {
+                                                    if (value == "franchises" && exploreCategory != "franchises") {
+                                                        previousExploreCategory = exploreCategory
+                                                        exploreFranchises = emptyList()
+                                                        exploreFranchisePage = 0
+                                                        exploreFranchisesCanLoadMore = true
+                                                    }
+                                                    exploreCategory = value
+                                                    selectedExploreFranchise = null
+                                                    exploreCatalogLoadedKey = ""
+                                                },
+                                                modifier = Modifier.width(if (label == "Mais bem avaliados") 132.dp else 104.dp).height(58.dp),
+                                                shape = RoundedCornerShape(15.dp),
+                                                colors = CardDefaults.cardColors(containerColor = if (selected) Purple else ThemeVariant),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Purple else PurpleSecondary)
+                                            ) {
+                                                Box(Modifier.fillMaxSize().padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
+                                                    Text(label, color = if (selected) AdaptiveContent else Muted, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        listOf("Filmes" to "movie", "Séries" to "tv").forEach { (label, value) ->
+                                            val selected = exploreType == value
+                                            Card(
+                                                onClick = { exploreType = value },
+                                                modifier = Modifier.weight(1f).height(48.dp),
+                                                shape = RoundedCornerShape(14.dp),
+                                                colors = CardDefaults.cardColors(containerColor = if (selected) Purple else ThemeVariant),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Purple else PurpleSecondary)
+                                            ) {
+                                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                                    Text(label, color = if (selected) AdaptiveContent else Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                                }
+                                            }
                                         }
                                     }
                                     var exploreGenreMenu by remember { mutableStateOf(false) }
                                     var exploreYearMenu by remember { mutableStateOf(false) }
                                     if (exploreCategory != "franchises") {
-                                    Box(Modifier.fillMaxWidth()) {
-                                        Button(onClick = { exploreYearMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("Período: $exploreYearPeriod  ▾") }
-                                        DropdownMenu(expanded = exploreYearMenu, onDismissRequest = { exploreYearMenu = false }) {
-                                            listOf("Todos", "2020–atual", "2010–2019", "2000–2009", "1990–1999", "1980–1989", "Antes de 1980").forEach { period -> DropdownMenuItem(text = { Text(period) }, onClick = { exploreYearPeriod = period; exploreYearMenu = false; exploreCatalogLoadedKey = ""; exploreSearchLoadedKey = "" }) }
+                                        Spacer(Modifier.height(12.dp))
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text("FILTROS", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            Spacer(Modifier.weight(1f))
+                                            Icon(Icons.Default.FilterList, contentDescription = null, tint = Purple, modifier = Modifier.size(18.dp))
+                                        }
+                                        Spacer(Modifier.height(7.dp))
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Box(Modifier.weight(1f)) {
+                                                OutlinedButton(
+                                                    onClick = { exploreYearMenu = true },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    shape = RoundedCornerShape(14.dp),
+                                                    colors = ButtonDefaults.outlinedButtonColors(containerColor = ThemeVariant, contentColor = TextMain)
+                                                ) { Text("Período: $exploreYearPeriod", fontSize = 10.sp, maxLines = 1) }
+                                                DropdownMenu(expanded = exploreYearMenu, onDismissRequest = { exploreYearMenu = false }) {
+                                                    listOf("Todos", "2020–atual", "2010–2019", "2000–2009", "1990–1999", "1980–1989", "Antes de 1980").forEach { period ->
+                                                        DropdownMenuItem(text = { Text(period) }, onClick = { exploreYearPeriod = period; exploreYearMenu = false; exploreCatalogLoadedKey = ""; exploreSearchLoadedKey = "" })
+                                                    }
+                                                }
+                                            }
+                                            Box(Modifier.weight(1f)) {
+                                                OutlinedButton(
+                                                    onClick = { exploreGenreMenu = true },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    shape = RoundedCornerShape(14.dp),
+                                                    colors = ButtonDefaults.outlinedButtonColors(containerColor = ThemeVariant, contentColor = TextMain)
+                                                ) { Text("Gênero: $exploreGenre", fontSize = 10.sp, maxLines = 1) }
+                                                DropdownMenu(expanded = exploreGenreMenu, onDismissRequest = { exploreGenreMenu = false }) {
+                                                    exploreGenres(exploreType).forEach { (name, _) ->
+                                                        DropdownMenuItem(text = { Text(name) }, onClick = { exploreGenre = name; exploreGenreMenu = false })
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
-                                    Box {
-                                        Button(onClick = { exploreGenreMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("Gênero: $exploreGenre  ▾") }
-                                        DropdownMenu(expanded = exploreGenreMenu, onDismissRequest = { exploreGenreMenu = false }) {
-                                            exploreGenres(exploreType).forEach { (name, _) -> DropdownMenuItem(text = { Text(name) }, onClick = { exploreGenre = name; exploreGenreMenu = false }) }
-                                        }
-                                    }
-                                    }
-                                    Spacer(Modifier.height(8.dp))
+                                    Spacer(Modifier.height(10.dp))
                                     }
                                     if (exploreCategory == "franchises") {
                                         if (selectedExploreFranchise == null) {
