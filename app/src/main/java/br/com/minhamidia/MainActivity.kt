@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -648,6 +649,7 @@ class MainActivity : ComponentActivity() {
             var intelligenceLoading by remember { mutableStateOf(false) }
             var intelligenceError by remember { mutableStateOf("") }
             var intelligenceRefreshToken by remember { mutableIntStateOf(0) }
+            var homeRefreshTick by remember { mutableIntStateOf(0) }
             var intelligenceFeedback by remember { mutableStateOf(prefs.getStringSet("intelligence_feedback", emptySet())?.toSet().orEmpty()) }
             var intelligenceFeedbackMeta by remember { mutableStateOf(prefs.getStringSet("intelligence_feedback_meta", emptySet())?.toSet().orEmpty()) }
             val backupExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { destination ->
@@ -985,7 +987,8 @@ class MainActivity : ComponentActivity() {
                     intelligenceFeedbackCandidates
                 )
             }
-            LaunchedEffect(apiKey, tasteProfileKey, favorites, homeOrder) {
+            LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(6 * 60 * 60 * 1000L); homeRefreshTick++ } }
+            LaunchedEffect(apiKey, tasteProfileKey, favorites, homeOrder, homeRefreshTick) {
                 if (apiKey.isNotBlank()) {
                     recommendationsLoading = true
                     recommendationsError = ""
@@ -998,7 +1001,7 @@ class MainActivity : ComponentActivity() {
                     val ratingCacheVersion = prefs.getInt("trending_rating_cache_version", 0)
                     // Refresh TMDB trending lists on every app launch; do not let a stale
                     // local cache make the Home screen look permanently unchanged.
-                    val cacheValid = false
+                    val cacheValid = cachedMovies != null && cachedShows != null && lastUpdate > 0L && now - lastUpdate < 6 * 60 * 60 * 1000L
 
                     fun decodeCache(json: String?): List<TmdbResult> = runCatchingCancellable {
                         val array = JSONArray(json ?: "[]")
@@ -1280,7 +1283,7 @@ class MainActivity : ComponentActivity() {
                                             } else if (exploreError.isNotBlank() && exploreFranchises.isEmpty()) {
                                                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text(exploreError, color = Muted) }
                                             } else {
-                                                LazyColumn(state = exploreFranchiseCatalogState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = 22.dp)) {
+                                                LazyColumn(state = exploreFranchiseCatalogState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = 22.dp)) {
                                                     items(exploreFranchises, key = { "franchise-${it.id}" }) { franchise ->
                                                         val today = java.time.LocalDate.now().toString()
                                                         val releasedParts = franchise.parts.filter { part ->
@@ -1489,42 +1492,51 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 }
                                             }
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                            ) {
-                                                OutlinedButton(
-                                                    onClick = { returnFromDetails() },
-                                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                                    modifier = Modifier.height(38.dp)
-                                                ) { Text("← Voltar", fontSize = 12.sp) }
-                                                Text(
-                                                    "DETALHES",
-                                                    color = Purple,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 11.sp,
-                                                    letterSpacing = 1.sp,
-                                                    modifier = Modifier.background(Panel, RoundedCornerShape(8.dp))
-                                                        .padding(horizontal = 12.dp, vertical = 9.dp)
-                                                )
-                                            }
                                             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
                                                 if (!selectedTitle.posterPath.isNullOrBlank()) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .width(120.dp)
-                                                            .height(178.dp)
-                                                            .background(Panel, RoundedCornerShape(12.dp))
-                                                            .padding(6.dp),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        AsyncImage(
-                                                            model = "https://image.tmdb.org/t/p/w500${selectedTitle.posterPath}",
-                                                            contentDescription = "Pôster completo de ${selectedTitle.title}",
-                                                            modifier = Modifier.fillMaxSize(),
-                                                            contentScale = ContentScale.Fit
-                                                        )
+                                                    Column(Modifier.width(120.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                        Box(
+                                                            modifier = Modifier.fillMaxWidth().height(178.dp)
+                                                                .background(Panel, RoundedCornerShape(12.dp)).padding(6.dp),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            AsyncImage(
+                                                                model = "https://image.tmdb.org/t/p/w500${selectedTitle.posterPath}",
+                                                                contentDescription = "Pôster completo de ${selectedTitle.title}",
+                                                                modifier = Modifier.fillMaxSize(),
+                                                                contentScale = ContentScale.Fit
+                                                            )
+                                                        }
+                                                        Button(
+                                                            onClick = {
+                                                                if (!sharingRecommendation) {
+                                                                    sharingRecommendation = true
+                                                                    lifecycleScope.launch {
+                                                                        try {
+                                                                            val imageUri = createSimpleCineVersoShareCard(this@MainActivity, selectedTitle, apiKey)
+                                                                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                                                type = "image/png"
+                                                                                putExtra(Intent.EXTRA_STREAM, imageUri)
+                                                                                clipData = android.content.ClipData.newUri(contentResolver, "Recomendação CineVerso", imageUri)
+                                                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                                            }
+                                                                            startActivity(Intent.createChooser(shareIntent, "Compartilhar recomendação"))
+                                                                        } catch (error: Exception) {
+                                                                            Toast.makeText(this@MainActivity, "Falha ao gerar a indicação: ${error.message ?: "verifique sua conexão"}", Toast.LENGTH_LONG).show()
+                                                                        } finally {
+                                                                            sharingRecommendation = false
+                                                                        }
+                                                                    }
+                                                                }
+                                                            },
+                                                            modifier = Modifier.fillMaxWidth().height(34.dp),
+                                                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
+                                                            enabled = !sharingRecommendation,
+                                                            colors = ButtonDefaults.buttonColors(containerColor = PurpleSecondary, contentColor = AdaptiveContent)
+                                                        ) {
+                                                            if (sharingRecommendation) CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 2.dp, color = AdaptiveContent)
+                                                            else Text("RECOMENDAR", fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1, softWrap = false)
+                                                        }
                                                     }
                                                 }
                                                 Column(Modifier.weight(1f)) {
@@ -1646,43 +1658,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             }
                                             Spacer(Modifier.height(12.dp))
-                                            Button(
-                                                onClick = {
-                                                    if (!sharingRecommendation) {
-                                                        sharingRecommendation = true
-                                                        lifecycleScope.launch {
-                                                            try {
-                                                                val imageUri = createSimpleCineVersoShareCard(this@MainActivity, selectedTitle, apiKey)
-                                                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                                                    type = "image/png"
-                                                                    putExtra(Intent.EXTRA_STREAM, imageUri)
-                                                                    clipData = android.content.ClipData.newUri(contentResolver, "Recomendação CineVerso", imageUri)
-                                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                                }
-                                                                startActivity(Intent.createChooser(shareIntent, "Compartilhar recomendação"))
-                                                            } catch (error: Exception) {
-                                                                Toast.makeText(this@MainActivity, "Falha ao gerar a indicação: ${error.message ?: "verifique sua conexão"}", Toast.LENGTH_LONG).show()
-                                                            } finally {
-                                                                sharingRecommendation = false
-                                                            }
-                                                        }
-                                                    }
-                                                },
-                                                modifier = Modifier.fillMaxWidth(),
-                                                enabled = !sharingRecommendation,
-                                                colors = ButtonDefaults.buttonColors(containerColor = PurpleSecondary, contentColor = AdaptiveContent)
-                                            ) {
-                                                if (sharingRecommendation) {
-                                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                                                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Purple)
-                                                        Spacer(Modifier.width(10.dp))
-                                                        Text("GERANDO CARD…", fontWeight = FontWeight.Bold)
-                                                    }
-                                                } else Text("RECOMENDAR", fontWeight = FontWeight.Bold)
-                                            }
-                                            Text("Card automático com o pôster, título, nota TMDB e sinopse. Não exige escolher ou salvar imagens.", color = Muted, fontSize = 11.sp)
-                                            Spacer(Modifier.height(4.dp))
-                                            Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                             when {
                                                 detailTrailerLoading -> Box(
                                                     Modifier.fillMaxWidth().height(190.dp),
@@ -2327,7 +2303,7 @@ class MainActivity : ComponentActivity() {
                                     var filterMenu by remember { mutableStateOf(false) }
                                     val hasActiveFilters = yearFilter != "Todos" || categoryFilter != "TODOS" || sortMode != "Inclusão (mais recente)"
                                     Row(
-                                        Modifier.fillMaxWidth().padding(top = 4.dp),
+                                        Modifier.fillMaxWidth().padding(top = 12.dp),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -2363,7 +2339,7 @@ class MainActivity : ComponentActivity() {
                                                         else -> "Assistidos"
                                                     },
                                                     color = if (selected) AdaptiveContent else Muted,
-                                                    fontSize = 8.sp,
+                                                    fontSize = 10.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     maxLines = 1
                                                 )
@@ -2371,7 +2347,7 @@ class MainActivity : ComponentActivity() {
                                                 Text(
                                                     "${statusMovieCounts[statusOption] ?: 0} filmes · ${statusSeriesCounts[statusOption] ?: 0} séries",
                                                     color = AdaptiveContent.copy(alpha = if (selected) 0.88f else 0.62f),
-                                                    fontSize = 7.sp,
+                                                    fontSize = 9.sp,
                                                     lineHeight = 9.sp,
                                                     maxLines = 1,
                                                     softWrap = false
@@ -2422,8 +2398,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
-                                    Spacer(Modifier.height(8.dp))
-                                    Text("${visible.size} títulos na Minha Lista.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+                                    Spacer(Modifier.height(6.dp))
                                 }
 
                                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
@@ -2808,11 +2783,6 @@ class MainActivity : ComponentActivity() {
                                                     Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp),
                                                     verticalArrangement = Arrangement.spacedBy(5.dp)
                                                 ) {
-                                                    Text(
-                                                        if (selectedFeature != null) "DESTAQUE DA SUA COLEÇÃO" else "UMA ESCOLHA DO INTELLIGENCE",
-                                                        color = Purple, fontSize = 9.sp,
-                                                        fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp
-                                                    )
                                                     Text(heroTitle.title, color = AdaptiveContent, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
                                                      TmdbRatingLine(heroTitle.tmdbVoteAverage)
                                                     Text(
@@ -3291,7 +3261,10 @@ private fun CineFilterChip(
 @Composable
 private fun CompactMediaCard(media: MediaItem, modifier: Modifier = Modifier, onRemove: () -> Unit, onOpen: () -> Unit) {
     var actionsExpanded by remember(media.id) { mutableStateOf(false) }
-    Column(modifier.clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(
+        modifier.combinedClickable(onClick = onOpen, onLongClick = { actionsExpanded = true }),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
         if (!media.posterPath.isNullOrBlank()) {
             AsyncImage(
                 model = "https://image.tmdb.org/t/p/w342${media.posterPath}",
@@ -3300,37 +3273,17 @@ private fun CompactMediaCard(media: MediaItem, modifier: Modifier = Modifier, on
                 contentScale = ContentScale.Crop
             )
         } else {
-            Box(
-                Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(Panel, RoundedCornerShape(9.dp)),
-                contentAlignment = Alignment.Center
-            ) {
+            Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(Panel, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
                 Text("CineVerso", color = Purple, fontSize = 11.sp)
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().height(18.dp).padding(start = 1.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
+        Row(Modifier.fillMaxWidth().height(18.dp).padding(start = 1.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             if (media.tmdbVoteAverage > 0.0) {
                 Text("★", color = Color(0xFFFFC928), fontSize = 14.sp, lineHeight = 16.sp)
-                Text(
-                    "%.1f".format(java.util.Locale("pt", "BR"), media.tmdbVoteAverage.coerceIn(0.0, 10.0)),
-                    color = TextMain,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Text("%.1f".format(java.util.Locale("pt", "BR"), media.tmdbVoteAverage.coerceIn(0.0, 10.0)), color = TextMain, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        Text(
-            media.title,
-            color = TextMain,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 12.sp,
-            maxLines = 2,
-            minLines = 2,
-            lineHeight = 15.sp
-        )
+        Text(media.title, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2, minLines = 2, lineHeight = 15.sp)
         Text(media.year.ifBlank { "Ano indisponível" }, color = Muted, fontSize = 10.sp, maxLines = 1)
         Box(Modifier.fillMaxWidth().height(27.dp), contentAlignment = Alignment.CenterStart) {
             if (media.personalRating > 0) {
@@ -3340,21 +3293,11 @@ private fun CompactMediaCard(media: MediaItem, modifier: Modifier = Modifier, on
                 }
             }
         }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-            Text(
-                "⋮",
-                color = Muted,
-                fontSize = 22.sp,
-                lineHeight = 22.sp,
-                modifier = Modifier.clickable { actionsExpanded = true }.padding(horizontal = 7.dp, vertical = 0.dp)
-            )
+        Box(Modifier.fillMaxWidth().height(1.dp), contentAlignment = Alignment.TopEnd) {
             DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
                 DropdownMenuItem(
-                    text = { Text("Remover da lista") },
-                    onClick = {
-                        actionsExpanded = false
-                        onRemove()
-                    }
+                    text = { Text("Remover conteúdo da lista") },
+                    onClick = { actionsExpanded = false; onRemove() }
                 )
             }
         }
