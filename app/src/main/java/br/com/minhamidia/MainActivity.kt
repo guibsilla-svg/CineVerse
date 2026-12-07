@@ -987,7 +987,7 @@ class MainActivity : ComponentActivity() {
                     intelligenceFeedbackCandidates
                 )
             }
-            LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(6 * 60 * 60 * 1000L); homeRefreshTick++ } }
+            LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(6 * 60 * 60 * 1000L); homeRefreshTick++; intelligenceRefreshToken++ } }
             LaunchedEffect(apiKey, tasteProfileKey, favorites, homeOrder, homeRefreshTick) {
                 if (apiKey.isNotBlank()) {
                     recommendationsLoading = true
