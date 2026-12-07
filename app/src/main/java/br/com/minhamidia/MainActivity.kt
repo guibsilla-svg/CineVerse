@@ -1700,7 +1700,6 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                                     listOf("WATCHLIST" to "Quero assistir", "WATCHED" to "Já assisti")
                                                 }
                                                 val currentStatusLabel = statusOptions.firstOrNull { it.first == savedTitle.status }?.second ?: "Na minha lista"
-                                                Text("NA MINHA LISTA • STATUS ATUAL: $currentStatusLabel", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                                 var statusMenuExpanded by remember(selectedTitle.id) { mutableStateOf(false) }
                                                 Box(Modifier.fillMaxWidth()) {
                                                     Button(
