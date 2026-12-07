@@ -2883,10 +2883,12 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
                             }
                         }
-                        NavigationBar(
-                            modifier = Modifier.fillMaxWidth().height(66.dp),
-                            containerColor = Panel,
-                            tonalElevation = 0.dp
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(Panel)
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             listOf("Início", "Explorar", "Minha Lista", "Ajustes").forEach { destination ->
                                 val targetPage = when (destination) {
@@ -2895,32 +2897,38 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     else -> destination
                                 }
                                 val selected = page == targetPage
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { navigateTo(targetPage) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = Purple,
-                                        selectedTextColor = TextMain,
-                                        indicatorColor = Purple.copy(alpha = 0.18f),
-                                        unselectedIconColor = Muted,
-                                        unselectedTextColor = Muted
-                                    ),
-                                    icon = {
-                                        val icon = when (destination) {
-                                            "Início" -> Icons.Default.Home
-                                            "Explorar" -> Icons.Default.Explore
-                                            "Minha Lista" -> Icons.Default.Bookmark
-                                            else -> Icons.Default.Settings
-                                        }
-                                        Icon(
-                                            icon,
-                                            contentDescription = destination,
-                                            tint = if (selected) Purple else Muted
-                                        )
-                                    },
-                                    label = { Text(destination, fontSize = 10.sp, maxLines = 1) },
-                                    alwaysShowLabel = true
-                                )
+                                val icon = when (destination) {
+                                    "Início" -> Icons.Default.Home
+                                    "Explorar" -> Icons.Default.Explore
+                                    "Minha Lista" -> Icons.Default.Bookmark
+                                    else -> Icons.Default.Settings
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f)
+                                        .height(54.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (selected) Purple else ThemeVariant)
+                                        .clickable { navigateTo(targetPage) }
+                                        .padding(horizontal = 2.dp, vertical = 5.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        icon,
+                                        contentDescription = destination,
+                                        tint = if (selected) AdaptiveContent else Muted,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                    Text(
+                                        destination,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        color = if (selected) AdaptiveContent else Muted,
+                                        fontSize = 9.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
+                                }
                             }
                         }
                     }
