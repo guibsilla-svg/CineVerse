@@ -1378,7 +1378,6 @@ class MainActivity : ComponentActivity() {
                                                                     )
                                                                     Box(Modifier.fillMaxSize().background(cineImageOverlayBrush()))
                                                                     Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                                        Text("UNIVERSO CINEMATOGRÁFICO", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                                                                         Text(franchise.name, color = AdaptiveContent, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, maxLines = 2)
                                                                         Text("${franchise.parts.size} filmes • explorar universo  ›", color = AdaptiveContent.copy(alpha = .86f), fontSize = 11.sp)
                                                                     }
