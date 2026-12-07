@@ -2406,7 +2406,7 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     state = myListGridState,
                                     modifier = Modifier.weight(1f),
                                     horizontalArrangement = Arrangement.spacedBy(11.dp),
-                                    verticalArrangement = Arrangement.spacedBy(9.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
                                     contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = 22.dp)
                                 ) {
                                     items(visible, key = { it.id }) { media ->
