@@ -46,6 +46,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.FilterList
@@ -2882,14 +2884,20 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
                         NavigationBar(
-                            modifier = Modifier.fillMaxWidth().height(62.dp),
+                            modifier = Modifier.fillMaxWidth().height(66.dp),
                             containerColor = Panel,
                             tonalElevation = 0.dp
                         ) {
-                            listOf("Início", "Minha lista", "Explorar").forEach { destination ->
+                            listOf("Início", "Explorar", "Minha Lista", "Ajustes").forEach { destination ->
+                                val targetPage = when (destination) {
+                                    "Minha Lista" -> "Minha lista"
+                                    "Ajustes" -> "Config."
+                                    else -> destination
+                                }
+                                val selected = page == targetPage
                                 NavigationBarItem(
-                                    selected = page == destination,
-                                    onClick = { navigateTo(destination) },
+                                    selected = selected,
+                                    onClick = { navigateTo(targetPage) },
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = Purple,
                                         selectedTextColor = TextMain,
@@ -2898,34 +2906,22 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                         unselectedTextColor = Muted
                                     ),
                                     icon = {
-                                        Text(
-                                            when (destination) {
-                                                "Início" -> "⌂"
-                                                "Minha lista" -> "▣"
-                                                else -> "✦"
-                                            },
-                                            fontSize = 20.sp,
-                                            color = if (page == destination) Purple else Muted
+                                        val icon = when (destination) {
+                                            "Início" -> Icons.Default.Home
+                                            "Explorar" -> Icons.Default.Explore
+                                            "Minha Lista" -> Icons.Default.Bookmark
+                                            else -> Icons.Default.Settings
+                                        }
+                                        Icon(
+                                            icon,
+                                            contentDescription = destination,
+                                            tint = if (selected) Purple else Muted
                                         )
                                     },
-                                    label = { Text(destination, fontSize = 9.sp, maxLines = 1) },
+                                    label = { Text(destination, fontSize = 10.sp, maxLines = 1) },
                                     alwaysShowLabel = true
                                 )
                             }
-                            NavigationBarItem(
-                                selected = page == "Config.",
-                                onClick = { navigateTo("Config.") },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Purple,
-                                    selectedTextColor = TextMain,
-                                    indicatorColor = Purple.copy(alpha = 0.18f),
-                                    unselectedIconColor = Muted,
-                                    unselectedTextColor = Muted
-                                ),
-                                icon = { Icon(Icons.Default.Settings, contentDescription = "Configurações", tint = if (page == "Config.") Purple else Muted) },
-                                label = { Text("Configurações", fontSize = 9.sp, maxLines = 1) },
-                                alwaysShowLabel = true
-                            )
                         }
                     }
                 }
