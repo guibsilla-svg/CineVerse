@@ -1485,7 +1485,6 @@ class MainActivity : ComponentActivity() {
                                                     )
                                                     Box(Modifier.fillMaxWidth().height(205.dp).background(cineImageOverlayBrush()))
                                                     Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                        Text("EXPERIÊNCIA CINEMATOGRÁFICA", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                                                         Text(selectedTitle.title, color = AdaptiveContent, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
                                                         Text("${if (selectedTitle.type == "tv") "SÉRIE" else "FILME"}  •  ${selectedTitle.year}", color = AdaptiveContent.copy(alpha = .88f), fontSize = 11.sp)
                                                          TmdbRatingLine(selectedTitle.tmdbVoteAverage)
@@ -1668,11 +1667,7 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                                     val trailer = detailTrailer!!
                                                     Box(
                                                         Modifier.fillMaxWidth().height(190.dp)
-                                                            .background(Panel, RoundedCornerShape(14.dp))
-                                                            .clickable {
-                                                                val youtubeUrl = "https://www.youtube.com/watch?v=${trailer.key}"
-                                                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(youtubeUrl)))
-                                                            },
+                                                            .background(Panel, RoundedCornerShape(14.dp)),
                                                         contentAlignment = Alignment.Center
                                                     ) {
                                                         AsyncImage(
@@ -1686,15 +1681,10 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                                             color = AdaptiveContent,
                                                             fontSize = 34.sp,
                                                             fontWeight = FontWeight.ExtraBold,
-                                                            modifier = Modifier.background(Color(0xCCB00020), RoundedCornerShape(50)).padding(horizontal = 22.dp, vertical = 10.dp)
-                                                        )
-                                                        Text(
-                                                            "ASSISTIR NO YOUTUBE",
-                                                            color = AdaptiveContent,
-                                                            fontSize = 10.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                                                                .background(Color(0xCC08070D)).padding(9.dp)
+                                                            modifier = Modifier.background(Color(0xFFE50914), RoundedCornerShape(50)).clickable {
+                                                                val youtubeUrl = "https://www.youtube.com/watch?v=${trailer.key}"
+                                                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(youtubeUrl)))
+                                                            }.padding(horizontal = 22.dp, vertical = 10.dp)
                                                         )
                                                     }
                                                     Text(trailer.name, color = Muted, fontSize = 11.sp, maxLines = 2)
@@ -1711,42 +1701,54 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                                 }
                                                 val currentStatusLabel = statusOptions.firstOrNull { it.first == savedTitle.status }?.second ?: "Na minha lista"
                                                 Text("NA MINHA LISTA • STATUS ATUAL: $currentStatusLabel", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                                statusOptions.forEach { (newStatus, label) ->
+                                                var statusMenuExpanded by remember(selectedTitle.id) { mutableStateOf(false) }
+                                                Box(Modifier.fillMaxWidth()) {
                                                     Button(
-                                                        onClick = {
-                                                            lifecycleScope.launch {
-                                                                val existing = dao.findByTmdbId(selectedTitle.id, selectedTitle.type)
-                                                                var media = existing ?: selectedTitle.toMediaItem()
-                                                                if (selectedTitle.type == "tv" && newStatus == "WATCHED") {
-                                                                    if (media.seasonProgress.isBlank() && apiKey.isNotBlank()) {
-                                                                        val imported = runCatchingCancellable { TmdbClient.seriesSeasons(selectedTitle.id, apiKey) }.getOrDefault("[]")
-                                                                        val seasons = JSONArray(imported)
-                                                                        var episodes = 0
-                                                                        for (i in 0 until seasons.length()) episodes += seasons.optJSONObject(i)?.optInt("episodes", 0) ?: 0
-                                                                        media = media.copy(totalSeasons = (0 until seasons.length()).count { seasons.optJSONObject(it)?.optInt("number", 0) ?: 0 > 0 }, totalEpisodes = episodes, seasonProgress = imported)
-                                                                    }
-                                                                    val completedProgress = markAllSeriesEpisodesWatched(media.seasonProgress.ifBlank { detailSeasons })
-                                                                    val completedSeasons = JSONArray(completedProgress)
-                                                                    val seasonCount = (0 until completedSeasons.length()).count { (completedSeasons.optJSONObject(it)?.optInt("number") ?: 0) > 0 }
-                                                                    val episodeCount = (0 until completedSeasons.length()).sumOf { completedSeasons.optJSONObject(it)?.optJSONArray("episodeList")?.length() ?: 0 }
-                                                                    media = media.copy(
-                                                                        totalSeasons = seasonCount,
-                                                                        totalEpisodes = episodeCount,
-                                                                        watchedEpisodes = episodeCount,
-                                                                        seasonProgress = completedProgress
-                                                                        )
-                                                                        detailSeasons = completedProgress
-                                                                }
-                                                                dao.insert(media.copy(status = newStatus, watchedAt = if (newStatus == "WATCHED") System.currentTimeMillis() else media.watchedAt))
-                                                            }
-                                                        },
+                                                        onClick = { statusMenuExpanded = true },
                                                         modifier = Modifier.fillMaxWidth(),
-                                                        colors = ButtonDefaults.buttonColors(
-                                                            containerColor = Purple,
-                                                            contentColor = AdaptiveContent
-                                                        )
+                                                        colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = AdaptiveContent)
                                                     ) {
-                                                        Text(if (savedTitle.status == newStatus) "$label • ATUAL" else label, fontWeight = FontWeight.Bold)
+                                                        Text(currentStatusLabel.uppercase(), fontWeight = FontWeight.Bold)
+                                                        Spacer(Modifier.width(6.dp))
+                                                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Alterar status")
+                                                    }
+                                                    DropdownMenu(
+                                                        expanded = statusMenuExpanded,
+                                                        onDismissRequest = { statusMenuExpanded = false }
+                                                    ) {
+                                                        statusOptions.forEach { (newStatus, label) ->
+                                                            DropdownMenuItem(
+                                                                text = { Text(if (savedTitle.status == newStatus) "$label • ATUAL" else label) },
+                                                                onClick = {
+                                                                    statusMenuExpanded = false
+                                                                    lifecycleScope.launch {
+                                                                        val existing = dao.findByTmdbId(selectedTitle.id, selectedTitle.type)
+                                                                        var media = existing ?: selectedTitle.toMediaItem()
+                                                                        if (selectedTitle.type == "tv" && newStatus == "WATCHED") {
+                                                                            if (media.seasonProgress.isBlank() && apiKey.isNotBlank()) {
+                                                                                val imported = runCatchingCancellable { TmdbClient.seriesSeasons(selectedTitle.id, apiKey) }.getOrDefault("[]")
+                                                                                val seasons = JSONArray(imported)
+                                                                                var episodes = 0
+                                                                                for (i in 0 until seasons.length()) episodes += seasons.optJSONObject(i)?.optInt("episodes", 0) ?: 0
+                                                                                media = media.copy(totalSeasons = (0 until seasons.length()).count { seasons.optJSONObject(it)?.optInt("number", 0) ?: 0 > 0 }, totalEpisodes = episodes, seasonProgress = imported)
+                                                                            }
+                                                                            val completedProgress = markAllSeriesEpisodesWatched(media.seasonProgress.ifBlank { detailSeasons })
+                                                                            val completedSeasons = JSONArray(completedProgress)
+                                                                            val seasonCount = (0 until completedSeasons.length()).count { (completedSeasons.optJSONObject(it)?.optInt("number") ?: 0) > 0 }
+                                                                            val episodeCount = (0 until completedSeasons.length()).sumOf { completedSeasons.optJSONObject(it)?.optJSONArray("episodeList")?.length() ?: 0 }
+                                                                            media = media.copy(
+                                                                                totalSeasons = seasonCount,
+                                                                                totalEpisodes = episodeCount,
+                                                                                watchedEpisodes = episodeCount,
+                                                                                seasonProgress = completedProgress
+                                                                            )
+                                                                            detailSeasons = completedProgress
+                                                                        }
+                                                                        dao.insert(media.copy(status = newStatus, watchedAt = if (newStatus == "WATCHED") System.currentTimeMillis() else media.watchedAt))
+                                                                    }
+                                                                }
+                                                            )
+                                                        }
                                                     }
                                                 }
                                                 Button(
@@ -1821,7 +1823,6 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                                         }
                                                     }
                                                 }
-                                                Text("Sua avaliação é privada e independente da nota TMDB.", color = Muted, fontSize = 10.sp)
                                             }
                                             if (selectedTitle.type == "tv") {
                                                 Spacer(Modifier.height(8.dp))
@@ -2303,7 +2304,7 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     var filterMenu by remember { mutableStateOf(false) }
                                     val hasActiveFilters = yearFilter != "Todos" || categoryFilter != "TODOS" || sortMode != "Inclusão (mais recente)"
                                     Row(
-                                        Modifier.fillMaxWidth().padding(top = 12.dp),
+                                        Modifier.fillMaxWidth().padding(top = 20.dp),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -2320,7 +2321,7 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                             val selected = filter == statusOption
                                             Column(
                                                 Modifier.weight(1f)
-                                                    .height(94.dp)
+                                                    .height(104.dp)
                                                     .background(selectedStatusColor, RoundedCornerShape(10.dp))
                                                     .clickable { lastNormalListFilter = statusOption; filter = statusOption }
                                                     .padding(horizontal = 3.dp, vertical = 7.dp),
@@ -2345,12 +2346,18 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                                 )
                                                 Text(count.toString(), color = AdaptiveContent, fontSize = 16.sp, fontWeight = FontWeight.Bold, lineHeight = 17.sp)
                                                 Text(
-                                                    "${statusMovieCounts[statusOption] ?: 0} filmes · ${statusSeriesCounts[statusOption] ?: 0} séries",
+                                                    "${statusMovieCounts[statusOption] ?: 0} filmes",
                                                     color = AdaptiveContent.copy(alpha = if (selected) 0.88f else 0.62f),
-                                                    fontSize = 9.sp,
-                                                    lineHeight = 9.sp,
-                                                    maxLines = 1,
-                                                    softWrap = false
+                                                    fontSize = 8.sp,
+                                                    lineHeight = 10.sp,
+                                                    maxLines = 1
+                                                )
+                                                Text(
+                                                    "${statusSeriesCounts[statusOption] ?: 0} séries",
+                                                    color = AdaptiveContent.copy(alpha = if (selected) 0.88f else 0.62f),
+                                                    fontSize = 8.sp,
+                                                    lineHeight = 10.sp,
+                                                    maxLines = 1
                                                 )
                                             }
                                         }
@@ -2398,7 +2405,7 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                             }
                                         }
                                     }
-                                    Spacer(Modifier.height(6.dp))
+                                    Spacer(Modifier.height(12.dp))
                                 }
 
                                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
@@ -2407,7 +2414,7 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     modifier = Modifier.weight(1f),
                                     horizontalArrangement = Arrangement.spacedBy(11.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = 22.dp)
+                                    contentPadding = PaddingValues(start = 2.dp, top = 8.dp, end = 2.dp, bottom = 22.dp)
                                 ) {
                                     items(visible, key = { it.id }) { media ->
                                         Box(Modifier.fillMaxWidth()) {
@@ -2744,7 +2751,24 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                             Modifier.size(76.dp).background(ThemeVariant, RoundedCornerShape(18.dp)),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Text("🎡", fontSize = 42.sp)
+                                            Canvas(Modifier.size(58.dp)) {
+                                                val wheelColors = listOf(
+                                                    Color(0xFF7839B5), Color(0xFFFFC857), Color(0xFF342044), Color(0xFFE05B72),
+                                                    Color(0xFF7839B5), Color(0xFFFFC857), Color(0xFF342044), Color(0xFFE05B72)
+                                                )
+                                                wheelColors.forEachIndexed { index, color ->
+                                                    drawArc(color, -90f + index * 45f, 44f, true)
+                                                }
+                                                drawCircle(Color.White, style = Stroke(2.dp.toPx()))
+                                                drawCircle(Color(0xFF171321), radius = size.minDimension * .13f)
+                                                val pointer = androidx.compose.ui.graphics.Path().apply {
+                                                    moveTo(size.width * .5f, size.height * .02f)
+                                                    lineTo(size.width * .39f, size.height * .20f)
+                                                    lineTo(size.width * .61f, size.height * .20f)
+                                                    close()
+                                                }
+                                                drawPath(pointer, Color.White)
+                                            }
                                         }
                                         Spacer(Modifier.width(14.dp))
                                         Column(Modifier.weight(1f)) {
