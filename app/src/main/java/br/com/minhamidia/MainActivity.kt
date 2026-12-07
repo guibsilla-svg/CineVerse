@@ -46,6 +46,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.FilterList
@@ -2881,51 +2883,53 @@ Text("TRAILER", color = Purple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
                             }
                         }
-                        NavigationBar(
-                            modifier = Modifier.fillMaxWidth().height(62.dp),
-                            containerColor = Panel,
-                            tonalElevation = 0.dp
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(Panel)
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            listOf("Início", "Minha lista", "Explorar").forEach { destination ->
-                                NavigationBarItem(
-                                    selected = page == destination,
-                                    onClick = { navigateTo(destination) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = Purple,
-                                        selectedTextColor = TextMain,
-                                        indicatorColor = Purple.copy(alpha = 0.18f),
-                                        unselectedIconColor = Muted,
-                                        unselectedTextColor = Muted
-                                    ),
-                                    icon = {
-                                        Text(
-                                            when (destination) {
-                                                "Início" -> "⌂"
-                                                "Minha lista" -> "▣"
-                                                else -> "✦"
-                                            },
-                                            fontSize = 20.sp,
-                                            color = if (page == destination) Purple else Muted
-                                        )
-                                    },
-                                    label = { Text(destination, fontSize = 9.sp, maxLines = 1) },
-                                    alwaysShowLabel = true
-                                )
+                            listOf("Início", "Explorar", "Minha Lista", "Ajustes").forEach { destination ->
+                                val targetPage = when (destination) {
+                                    "Minha Lista" -> "Minha lista"
+                                    "Ajustes" -> "Config."
+                                    else -> destination
+                                }
+                                val selected = page == targetPage
+                                val icon = when (destination) {
+                                    "Início" -> Icons.Default.Home
+                                    "Explorar" -> Icons.Default.Explore
+                                    "Minha Lista" -> Icons.Default.Bookmark
+                                    else -> Icons.Default.Settings
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f)
+                                        .height(54.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (selected) Purple else ThemeVariant)
+                                        .clickable { navigateTo(targetPage) }
+                                        .padding(horizontal = 2.dp, vertical = 5.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        icon,
+                                        contentDescription = destination,
+                                        tint = if (selected) AdaptiveContent else Muted,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                    Text(
+                                        destination,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        color = if (selected) AdaptiveContent else Muted,
+                                        fontSize = 9.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
+                                }
                             }
-                            NavigationBarItem(
-                                selected = page == "Config.",
-                                onClick = { navigateTo("Config.") },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Purple,
-                                    selectedTextColor = TextMain,
-                                    indicatorColor = Purple.copy(alpha = 0.18f),
-                                    unselectedIconColor = Muted,
-                                    unselectedTextColor = Muted
-                                ),
-                                icon = { Icon(Icons.Default.Settings, contentDescription = "Configurações", tint = if (page == "Config.") Purple else Muted) },
-                                label = { Text("Configurações", fontSize = 9.sp, maxLines = 1) },
-                                alwaysShowLabel = true
-                            )
                         }
                     }
                 }
